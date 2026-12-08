@@ -98,6 +98,19 @@
 #ifndef AP_CHANNEL
 #define AP_CHANNEL 6
 #endif
+/* 1: start the setup access point with the module's own A0, which runs
+ * Inventek's setup page (http://192.168.10.1/, the module's web server) and
+ * answers only once a network is picked there (Inventek's manual,
+ * DOC-UM-20035-4.3); it may take WIFI_AP_A0_TIMEOUT_MS, then the module is
+ * reset. Nothing else reaches the module meanwhile. 0: AD (the module's
+ * small web server keeps port 80; ours gets no connections there). A test of
+ * the module's page (2026-12-08). */
+#ifndef WIFI_AP_A0
+#define WIFI_AP_A0 1
+#endif
+#ifndef WIFI_AP_A0_TIMEOUT_MS
+#define WIFI_AP_A0_TIMEOUT_MS 600000
+#endif
 /* 1: a UDP echo on WIFI_UDP_ECHO_PORT (the ISM43362's responder, on its
  * socket 3: three sockets left), on the access point and a joined network
  * alike. For checking the module's UDP server; the captive portal's DNS

@@ -4,6 +4,21 @@
 
 ### 2026-12-08
 
+#### Changed
+
+- The setup access point is started with the module's own `A0` for now
+  (`WIFI_AP_A0`, 1; 0 puts back `AD`): on the board our page on port 80 got
+  no connections, because the module's own small web server answers there (a
+  404), and Inventek's AT command manual (DOC-UM-20035-4.3) says `A0` runs
+  the module's setup page and answers only once a network is picked there.
+  It now waits `WIFI_AP_A0_TIMEOUT_MS` (10 min) instead of 20 s, and the
+  log tells you to open http://192.168.10.1/. The answer is logged: its
+  "[...]" lines as they are, any other line only by its length. Synced from
+  Claude-iTransport ac2b002 (`apStartTimeoutMs`). Checked: builds for the
+  board with no new warnings (225 KB flash, 75.1 KB SRAM1). Not run on the
+  board; what the module does after its page joins a network (the driver
+  doesn't read A0's "[DHCP ]" address yet) is to be seen.
+
 #### Fixed
 
 - The setup access point now serves: on the board it came up at

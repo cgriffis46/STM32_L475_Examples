@@ -228,7 +228,15 @@ private:
 		           static_cast<unsigned>(AP_CHANNEL));
 		wifi_socket_tap_arm(AP_SOCKET_TAP_LINES);   // what the module says to a phone, in the log
 		const uint32_t t0 = osKernelGetTickCount();
-		const bool ok = wifi_->startAccessPoint(ssid, pass, AP_CHANNEL, 20000);
+#if WIFI_AP_A0
+		log_printf("[wifi] A0: join \"%s\", open http://192.168.10.1/ (the module's own page) and pick a network "
+		           "there within %lu min; the module answers only then", ssid,
+		           static_cast<unsigned long>(WIFI_AP_A0_TIMEOUT_MS / 60000));
+		const uint32_t apWaitMs = WIFI_AP_A0_TIMEOUT_MS + 5000;
+#else
+		const uint32_t apWaitMs = 20000;
+#endif
+		const bool ok = wifi_->startAccessPoint(ssid, pass, AP_CHANNEL, apWaitMs);
 		wipe(pass, sizeof pass);
 		osMutexAcquire(mu_, osWaitForever);
 		joinedSsid_[0] = 0;
@@ -240,7 +248,8 @@ private:
 			           static_cast<unsigned long>(osKernelGetTickCount() - t0), a, ssid, a,
 			           static_cast<unsigned>(WIFI_UDP_ECHO_PORT));
 		} else {
-			log_printf("[wifi] the access point didn't start (refused, or no answer in 20 s)");
+			log_printf("[wifi] the access point didn't start, or A0 ended (refused, or no answer in %lu s)",
+			           static_cast<unsigned long>(apWaitMs / 1000));
 		}
 	}
 

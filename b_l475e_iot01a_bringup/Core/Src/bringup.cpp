@@ -353,6 +353,33 @@ void wifiAnswerTap(void*, const eswifi::Answer& a) {
 		g_tapSockLines = g_tapSockLines + 1;
 		return;
 	}
+	// The access point's start (A0, AD): its "[...]" lines as they are (the
+	// manual's are [AP ], [WEB SVR], [AP DHCP], [JOIN ], [DHCP ]); any other
+	// line only by its length, in case one carries a password.
+	if (a.cmdLen == 2 && a.cmd[0] == 'A' && (a.cmd[1] == '0' || a.cmd[1] == 'D')) {
+		const char* tag = a.result == 0 ? "ap OK" : "ap";
+		const char* p = a.body;
+		const char* end = a.body + a.bodyLen;
+		bool any = false;
+		while (p < end) {
+			const char* nl = p;
+			while (nl < end && *nl != '\n' && *nl != '\r') ++nl;
+			const unsigned n = static_cast<unsigned>(nl - p);
+			if (n > 0 && !(n == 2 && p[0] == '>' && p[1] == ' ')) {
+				if (p[0] == '[') {
+					tapText(tag, a.cmd, a.cmdLen, p, n);
+				} else {
+					char len[40];
+					snprintf(len, sizeof len, "(a line of %u characters)", n);
+					tapText(tag, a.cmd, a.cmdLen, len, static_cast<unsigned>(strlen(len)));
+				}
+				any = true;
+			}
+			p = nl + 1;
+		}
+		if (!any) tapText(tag, a.cmd, a.cmdLen, "", 0);
+		return;
+	}
 	// The module's firmware and the join's answer (the SSID and the address;
 	// C? isn't logged: it carries the passphrase).
 	const bool info = a.cmdLen == 2 && ((a.cmd[0] == 'I' && a.cmd[1] == '?') || (a.cmd[0] == 'C' && a.cmd[1] == '0'));
@@ -439,6 +466,10 @@ void wifiStart() {
 	// longer (es_wifi_conf_template.h: ES_WIFI_TIMEOUT 0xFFFF ms).
 	param.cmdTimeoutMs = WIFI_CMD_TIMEOUT_MS;
 	param.slowAnswerMs = 1000;           // logged as "[wifi] slow: ..."
+#if WIFI_AP_A0
+	param.apStart = eswifi::Param::ApStart::A0;   // the module's own setup page
+	param.apStartTimeoutMs = WIFI_AP_A0_TIMEOUT_MS;
+#endif
 #if WIFI_UDP_ECHO
 	static UdpEcho echo;
 	param.responder = &echo;             // socket 3: three left for the rest
