@@ -4,6 +4,16 @@
 
 ### 2026-12-08
 
+#### Fixed
+
+- The setup access point no longer resets the Wi-Fi module every 20 s: on
+  the board ST's `A0` started the access point (a laptop joined) but was
+  never answered, so the driver reset the module and tried again (8 resets
+  in 5 minutes). Synced from Claude-iTransport 00f2422, which starts it with
+  Zephyr's `Z6=192.168.10.1` and `AD` instead. The access point's address
+  should now be 192.168.10.1. Checked: the bring-up builds for the board
+  with no new warnings (224 KB flash, 75.0 KB SRAM1). Not run on the board.
+
 #### Added
 
 - The bring-up's setup access point and UDP echo (a test of the ISM43362's
