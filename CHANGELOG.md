@@ -32,6 +32,13 @@
 
 #### Fixed
 
+- After the module's setup page joined a network, the bring-up still said
+  "access point up" (the log line and the stats): `xWifi::accessPoint()` kept
+  its own flag. It follows the module at each link-up now (synced from
+  Claude-iTransport 915d790), so the page's join logs "the module's setup
+  page joined a network" as meant. Checked: builds for the board with no new
+  warnings. Not run on the board.
+
 - The setup access point now serves: on the board it came up at
   192.168.10.1 (`AD`) but every listen on it was refused ("[TCP  RC] Already
   Connected"), the module still holding the home network's web server and
