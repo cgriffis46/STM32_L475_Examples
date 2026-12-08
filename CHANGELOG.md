@@ -6,6 +6,14 @@
 
 #### Fixed
 
+- The setup access point now serves: on the board it came up at
+  192.168.10.1 (`AD`) but every listen on it was refused ("[TCP  RC] Already
+  Connected"), the module still holding the home network's web server and
+  UDP echo after `CD`. Synced from Claude-iTransport a0b6607, which resets
+  the module before starting the access point once it has been used.
+  Checked: the bring-up builds for the board with no new warnings (224 KB
+  flash, 75.0 KB SRAM1). Not run on the board.
+
 - The setup access point no longer resets the Wi-Fi module every 20 s: on
   the board ST's `A0` started the access point (a laptop joined) but was
   never answered, so the driver reset the module and tried again (8 resets
