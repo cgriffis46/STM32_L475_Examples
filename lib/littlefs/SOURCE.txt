@@ -1,0 +1,2 @@
+LittleFS v2.9.3 (github.com/littlefs-project/littlefs, tag v2.9.3), BSD-3-Clause:
+lfs.c, lfs.h, lfs_util.c, lfs_util.h and LICENSE.md copied unchanged.

@@ -1,0 +1,8 @@
+build/
+build-*/
+Debug/
+Release/
+# Never commit a network or a device's keys: each example's own .gitignore
+# names its secrets headers too.
+wifi_secrets.h
+aws_secrets.h
