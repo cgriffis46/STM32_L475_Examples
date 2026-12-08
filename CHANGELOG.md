@@ -4,6 +4,17 @@
 
 ### 2026-12-08
 
+#### Added
+
+- A network picked on the module's own setup page (the setup access point,
+  `A0`, http://192.168.10.1/) is stored to `/etc/wifi`, so a restart joins it
+  again, and the board is a station on it at once (link checks and rejoins as
+  after any join; before, the firmware thought the access point was still up).
+  The log says "the module's setup page joined a network" and "network ...
+  stored"; the passphrase is never logged. Synced from Claude-iTransport
+  c151758 (`Param::provisioned`). Checked: builds for the board with no new
+  warnings (226 KB flash, 75.1 KB SRAM1). Not run on the board.
+
 #### Changed
 
 - The setup access point is started with the module's own `A0` for now

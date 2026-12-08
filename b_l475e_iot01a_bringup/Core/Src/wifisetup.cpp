@@ -36,7 +36,8 @@
 
 namespace {
 
-constexpr uint32_t kJoin = 1u << 0, kScan = 1u << 1, kLeave = 1u << 2, kButton = 1u << 3, kAp = 1u << 4;
+constexpr uint32_t kJoin = 1u << 0, kScan = 1u << 1, kLeave = 1u << 2, kButton = 1u << 3, kAp = 1u << 4,
+                   kStore = 1u << 5;
 constexpr size_t kApPassChars = 12;   // about 70 bits (makePassword's alphabet)
 constexpr uint8_t kMaxScan = 10;   // xShell::kMaxNets: what the shell shows
 
@@ -132,6 +133,21 @@ public:
 		return true;
 	}
 
+	// The module's own setup page (A0) joined a network: from the driver's
+	// thread (eswifi::Param::provisioned), so only copied here; this thread
+	// stores it.
+	void provisioned(const char *ssid, const char *pass) {
+		if (strlen(ssid) >= sizeof page_.ssid || strlen(pass) >= sizeof page_.pass) return;
+		osMutexAcquire(mu_, osWaitForever);
+		page_.wipe();
+		strcpy(page_.ssid, ssid);
+		strcpy(page_.pass, pass);
+		strcpy(joinedSsid_, ssid);
+		pageHave_ = true;
+		osMutexRelease(mu_);
+		if (thread_ != nullptr) osThreadFlagsSet(thread_, kStore);
+	}
+
 	// From B1's interrupt.
 	void buttonFromIsr() {
 		if (thread_ != nullptr) osThreadFlagsSet(thread_, kButton);
@@ -164,6 +180,34 @@ public:
 	}
 
 private:
+	// The network the module's page joined, to /etc/wifi (not joined again:
+	// the module is on it already).
+	void storePage() {
+		WifiSettings s;
+		osMutexAcquire(mu_, osWaitForever);
+		const bool have = pageHave_;
+		if (have) s = page_;
+		page_.wipe();
+		pageHave_ = false;
+		osMutexRelease(mu_);
+		if (!have) return;
+		uint8_t buf[WifiSettings::kMaxBlob];
+		size_t len = 0;
+		const bool ok = blob_ != nullptr && s.encode(buf, sizeof buf, len) && blob_->save(buf, len);
+		wipe(buf, sizeof buf);
+		if (ok) {
+			osMutexAcquire(mu_, osWaitForever);
+			stored_ = true;
+			strcpy(ssid_, s.ssid);
+			osMutexRelease(mu_);
+			log_printf("[wifi] network \"%s\" from the module's setup page stored", s.ssid);
+		} else {
+			log_printf("[wifi] network \"%s\" from the module's setup page NOT stored (%s): joined until a restart",
+			           s.ssid, blob_ == nullptr ? "no flash" : s.valid() ? "the flash refused it" : "not a valid WPA2 passphrase");
+		}
+		s.wipe();
+	}
+
 	LittleFsBlob::Load load(WifiSettings &s) {
 		if (blob_ == nullptr) return LittleFsBlob::Load::Failed;
 		uint8_t buf[WifiSettings::kMaxBlob];
@@ -239,9 +283,14 @@ private:
 		const bool ok = wifi_->startAccessPoint(ssid, pass, AP_CHANNEL, apWaitMs);
 		wipe(pass, sizeof pass);
 		osMutexAcquire(mu_, osWaitForever);
-		joinedSsid_[0] = 0;
+		if (!pageHave_) joinedSsid_[0] = 0;
 		osMutexRelease(mu_);
-		if (ok) {
+		if (ok && !wifi_->accessPoint()) {
+			char a[16] = "?";
+			if (wifi_->hasAddress()) wifi_->address().ip.format(a);
+			log_printf("[wifi] the module's setup page joined a network after %lu s: %s, the access point shut",
+			           static_cast<unsigned long>((osKernelGetTickCount() - t0) / 1000), a);
+		} else if (ok) {
 			char a[16] = "?";
 			if (wifi_->hasAddress()) wifi_->address().ip.format(a);
 			log_printf("[wifi] access point up in %lu ms at %s: join \"%s\", then http://%s/ (and UDP echo on :%u)",
@@ -267,6 +316,7 @@ private:
 			if (f & kScan) scan();
 			if (f & kButton) button();
 			if (f & kAp) startAp();
+			if (f & kStore) storePage();
 		}
 	}
 
@@ -329,6 +379,8 @@ private:
 	bool rngStarted_ = false;
 	char apSsid_[33] = {0};
 	char apPass_[kApPassChars + 1] = {0};   // this boot's; RAM only
+	WifiSettings page_;                     // from the module's page, until stored (then wiped)
+	bool pageHave_ = false;
 };
 
 RAM2_BSS BringupWifi g_setup;
@@ -351,11 +403,16 @@ void wifisetup_button_from_isr() {
 	if (g_init) g_setup.buttonFromIsr();
 }
 
+void wifisetup_provisioned(void *, const char *ssid, const char *pass, uint8_t) {
+	if (g_init) g_setup.provisioned(ssid, pass);
+}
+
 #else  // no LittleFS: no store, no setup
 
 idisplay::iWifiSetup *wifisetup() { return nullptr; }
 void wifisetup_init() {}
 void wifisetup_attach(xWifi &, eswifi::Ism43362 &) {}
 void wifisetup_button_from_isr() {}
+void wifisetup_provisioned(void *, const char *, const char *, uint8_t) {}
 
 #endif

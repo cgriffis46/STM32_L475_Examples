@@ -469,6 +469,7 @@ void wifiStart() {
 #if WIFI_AP_A0
 	param.apStart = eswifi::Param::ApStart::A0;   // the module's own setup page
 	param.apStartTimeoutMs = WIFI_AP_A0_TIMEOUT_MS;
+	param.provisioned = wifisetup_provisioned;    // the network picked there, to /etc/wifi
 #endif
 #if WIFI_UDP_ECHO
 	static UdpEcho echo;
