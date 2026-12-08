@@ -6,6 +6,19 @@
 
 #### Added
 
+- The bring-up's setup access point and UDP echo (a test of the ISM43362's
+  access point and UDP server before the captive portal): B1 (PC13, EXTI15_10
+  on both edges) held 5 s, or the shell's `wifi ap`, starts a WPA2 access
+  point "L475-xxxxxx" on channel 6 with a 12-character password from the RNG
+  (`provision::makePassword()`, made once a boot, RAM only, shown by `wifi ap`
+  and in the log); a UDP echo on port 7 (`WIFI_UDP_ECHO`), the first 20
+  datagrams logged with their sender; a stats line for the access point and
+  UDP. `board_random()`, and `board_rng_init()` started once. Synced from
+  Claude-iTransport d059f44 (`xWifi::startAccessPoint()`, `wifi ap`, the
+  ISM43362's access point and responder). Checked: the bring-up builds for
+  the board with no new warnings (219 KB flash, 73.2 KB SRAM1, SRAM2 full as
+  before), the ST trace and `l475_davis_iss` too. Not run on the board.
+
 - The repository, with the B-L475E-IOT01A's examples moved from
   cgriffis46/Claude-iTransport (where their history is, up to its commit
   4a5a245): `b_l475e_iot01a_bringup` (from `iNetTransport/examples`),

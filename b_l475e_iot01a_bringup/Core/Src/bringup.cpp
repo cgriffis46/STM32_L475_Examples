@@ -392,6 +392,25 @@ void wifiFaultTap(void*, const eswifi::Fault& f) {
 #endif
 }
 
+#if WIFI_UDP_ECHO
+// The UDP echo (the ISM43362's responder): each datagram back to its
+// sender, the first few logged with the sender as the module named it.
+class UdpEcho : public iUdpResponder {
+public:
+	size_t respond(const IpAddress &from, uint16_t fromPort, uint8_t *, size_t len, size_t cap, uint32_t) override {
+		if (++count_ <= 20) {
+			char a[16];
+			log_printf("[udp] %u bytes from %s:%u, echoed%s", static_cast<unsigned>(len), from.format(a),
+			           static_cast<unsigned>(fromPort), count_ == 20 ? " (the last one logged)" : "");
+		}
+		return len <= cap ? len : 0;
+	}
+
+private:
+	uint32_t count_ = 0;
+};
+#endif
+
 void wifiStart() {
 	static const Stm32EsWifiPins pins = {
 		WIFI_CS_GPIO_Port, WIFI_CS_Pin,
@@ -409,6 +428,11 @@ void wifiStart() {
 	// longer (es_wifi_conf_template.h: ES_WIFI_TIMEOUT 0xFFFF ms).
 	param.cmdTimeoutMs = WIFI_CMD_TIMEOUT_MS;
 	param.slowAnswerMs = 1000;           // logged as "[wifi] slow: ..."
+#if WIFI_UDP_ECHO
+	static UdpEcho echo;
+	param.responder = &echo;             // socket 3: three left for the rest
+	param.responderPort = WIFI_UDP_ECHO_PORT;
+#endif
 	RAM2_BSS static eswifi::Ism43362 chip(param, bus);
 	xNetInterface::Config cfg;
 	cfg.maxSockets = eswifi::kSockets;   // the echo clients and one spare
@@ -585,6 +609,11 @@ void statsLine(uint32_t upMs) {
 	           static_cast<unsigned long>(s.rxBytes), static_cast<unsigned long>(s.txBytes),
 	           static_cast<unsigned long>(g_stats.connections));
 	logChipStats("[stats] wifi: ");
+	log_printf("[stats] wifi: access point %s, phones given addresses %lu; udp in %lu, out %lu, dropped %lu, starts %lu",
+	           g_wifi->accessPoint() ? (g_wifi->linkUp() ? "up" : "starting") : "off",
+	           static_cast<unsigned long>(s.apAssigned), static_cast<unsigned long>(s.udpIn),
+	           static_cast<unsigned long>(s.udpOut), static_cast<unsigned long>(s.udpDropped),
+	           static_cast<unsigned long>(s.udpStarts));
 #if BRINGUP_LOG
 	if (g_resetLog != nullptr) {
 		const ResetLog::Stats r = g_resetLog->stats();
@@ -673,9 +702,10 @@ int aws_rssi() {
 }
 #endif
 
-// CMD/DATA READY's rising edge (EXTI1).
+// CMD/DATA READY's rising edge (EXTI1); B1's edges (EXTI15_10).
 extern "C" void HAL_GPIO_EXTI_Callback(uint16_t pin) {
 	if (pin == WIFI_READY_Pin && g_bus != nullptr) g_bus->onReadyRiseFromIsr();
+	if (pin == BUTTON_Pin) wifisetup_button_from_isr();
 }
 
 void bringup_start() {

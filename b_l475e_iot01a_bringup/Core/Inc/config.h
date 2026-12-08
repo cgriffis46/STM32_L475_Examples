@@ -82,6 +82,28 @@
  * HMI's two, one echo client and one spare. 0 turns the echo service off
  * (on the board, 2026-12-08, port 7 accepted while port 80 never did: to
  * see whether the module serves one TCP server at a time). */
+/* The setup access point (wifisetup.cpp), started by holding B1 for
+ * AP_HOLD_MS or by the shell's `wifi ap`: "L475-" and the MAC's last three
+ * bytes, WPA2 with a password made from the RNG at the first start of each
+ * boot and printed in the log, on AP_CHANNEL. A test of the module's access
+ * point before the captive portal (the password isn't kept on the flash yet). */
+#ifndef AP_HOLD_MS
+#define AP_HOLD_MS 5000
+#endif
+#ifndef AP_CHANNEL
+#define AP_CHANNEL 6
+#endif
+/* 1: a UDP echo on WIFI_UDP_ECHO_PORT (the ISM43362's responder, on its
+ * socket 3: three sockets left), on the access point and a joined network
+ * alike. For checking the module's UDP server; the captive portal's DNS
+ * takes this place later. */
+#ifndef WIFI_UDP_ECHO
+#define WIFI_UDP_ECHO 1
+#endif
+#ifndef WIFI_UDP_ECHO_PORT
+#define WIFI_UDP_ECHO_PORT 7
+#endif
+
 #ifndef WIFI_ECHO_CLIENTS
 #if BRINGUP_WEB
 #define WIFI_ECHO_CLIENTS 0

@@ -23,4 +23,7 @@ void wifisetup_init();
 // when nothing is stored (and it was set), or none.
 void wifisetup_attach(xWifi &wifi, eswifi::Ism43362 &chip);
 
+// B1 changed (its EXTI): held AP_HOLD_MS starts the setup access point.
+void wifisetup_button_from_isr();
+
 #endif

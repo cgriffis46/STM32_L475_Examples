@@ -64,11 +64,27 @@ LittleFS, the linker drops the network steps). Never a real network in a
 command that is logged or committed. Code is C++14 (`-std=gnu++14
 -fno-exceptions -fno-rtti`), as STM32CubeIDE builds it.
 
-Last verified (2026-12-08, after the move, synced from Claude-iTransport
-4a5a245): the bring-up 213 KB of flash, 73.2 KB of SRAM1 and all 32 KB of
-SRAM2; `l475_davis_iss` and the ST trace 35.8 KB of flash each; no warnings
+Last verified (2026-12-08, synced from Claude-iTransport d059f44, the setup
+access point added): the bring-up 219 KB of flash, 73.2 KB of SRAM1 and all
+32 KB of SRAM2; `l475_davis_iss` and the ST trace 35.8 KB of flash each; no warnings
 but `services.cpp`'s known one on FreeRTOS 10.3.1. Not opened in
 STM32CubeIDE here; not run on the board after the move.
+
+## The setup access point (2026-12-08)
+
+The owner's plan for Wi-Fi set-up: a captive portal on the board's own access
+point, started by a person at the box (holding a button), plain HTTP inside
+WPA2, the AP's password random per device, `/etc/wifi` and `/etc/users` kept
+as files (factory reset erases them), the first admin made at the USB
+terminal. First step, in the bring-up: B1 held `AP_HOLD_MS` (5 s; its EXTI
+wakes `wifisetup.cpp`'s thread, which times the hold and debounces the
+release by a second read 30 ms on) or `wifi ap` starts the access point
+through `xWifi::startAccessPoint()`; a UDP echo on port 7 is the module's
+responder (socket 3). The password is made once a boot and kept in RAM; on
+the flash and printed for a label is the next step. Not run on the board:
+B1's pin and level (PC13, low pressed) are from ST's BSP, the access point
+and UDP behaviour from ST's and Zephyr's code (see Claude-iTransport's
+ISM43362 notes).
 
 ## Plans (the owner's, 2026-12-08)
 

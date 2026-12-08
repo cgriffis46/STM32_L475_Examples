@@ -236,6 +236,26 @@ VT100 terminal) set to UTF-8.
   straight out.
 - The services and the web server start once the link first has an
   address, so a board set up at the terminal brings them up when it joins.
+- **The setup access point** (a test of the module's access point before the
+  captive portal): hold the blue button B1 for 5 s (`AP_HOLD_MS`), or type
+  `wifi ap` as an admin. The board leaves its network and starts a WPA2
+  network "L475-" and the MAC's last three bytes, on channel 6
+  (`AP_CHANNEL`), with a 12-character password made from the RNG the first
+  time in each boot. `wifi ap` shows the name and password; the button puts
+  them in the log (`log`: any logged-in user can read it). The password is
+  in RAM only for now (not on the flash), so it changes at each restart.
+  Join it from a laptop or phone: the log says `[wifi] access point up ...
+  at <address>` and the stats line counts the phones given addresses. The
+  web HMI is on `http://<address>/` once the services have started (they
+  start with the first link that has an address, the access point's
+  included; the time can't be fetched there). `wifi join` or a stored
+  network's join ends the access point; so does a restart.
+- **UDP echo** on port 7 (`WIFI_UDP_ECHO`, on by default; the module's UDP
+  server on its socket 3, leaving three sockets): on the access point or a
+  joined network, `nc -u <address> 7`, type a line, and it comes back. The
+  first 20 datagrams are logged (`[udp] N bytes from <address>:<port>`),
+  which shows whether the module names the sender right; the stats line
+  has `udp in/out/dropped/starts`. Not run on the board yet.
 - RAM: the console's storage (about 9.3 KB: the shell, the user table, the
   log ring) is in SRAM2, which nothing else uses; its two threads (3 KB and
   2.5 KB) come from the heap.
