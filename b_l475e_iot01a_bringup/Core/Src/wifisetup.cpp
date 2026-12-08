@@ -226,6 +226,7 @@ private:
 		if (!apCredentials(ssid, pass)) return;
 		log_printf("[wifi] setup access point \"%s\", WPA2 password %s, channel %u: starting", ssid, pass,
 		           static_cast<unsigned>(AP_CHANNEL));
+		wifi_socket_tap_arm(AP_SOCKET_TAP_LINES);   // what the module says to a phone, in the log
 		const uint32_t t0 = osKernelGetTickCount();
 		const bool ok = wifi_->startAccessPoint(ssid, pass, AP_CHANNEL, 20000);
 		wipe(pass, sizeof pass);

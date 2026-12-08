@@ -64,6 +64,11 @@
 /* 1: the module's answers to the socket commands (P0..P8, and P? and MR
  * when they change) in the log, the first 60 of them; for chasing the
  * module's socket behaviour. Off since the web server works on the board. */
+/* When the setup access point starts, the module's next socket answers go to
+ * the log (the WIFI_SOCKET_TAP lines): how many. 0: none. */
+#ifndef AP_SOCKET_TAP_LINES
+#define AP_SOCKET_TAP_LINES 20
+#endif
 #ifndef WIFI_SOCKET_TAP
 #define WIFI_SOCKET_TAP 0
 #endif

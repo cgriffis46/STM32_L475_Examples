@@ -24,6 +24,14 @@
 
 #### Added
 
+- The setup access point's first 20 socket answers are logged (P0..P8, and
+  P? and MR when they change; `AP_SOCKET_TAP_LINES`, 0 to turn off), armed
+  each time `wifi ap` or the B1 hold starts it, so `log 32` shows whether the
+  module sees a phone's connection to 192.168.10.1 and what its `[AP DHCP]`
+  messages say. `WIFI_SOCKET_TAP` still logs the first 60 from boot. Checked:
+  the bring-up builds for the board with no new warnings (75.1 KB SRAM1).
+  Not run on the board.
+
 - The bring-up's setup access point and UDP echo (a test of the ISM43362's
   access point and UDP server before the captive portal): B1 (PC13, EXTI15_10
   on both edges) held 5 s, or the shell's `wifi ap`, starts a WPA2 access

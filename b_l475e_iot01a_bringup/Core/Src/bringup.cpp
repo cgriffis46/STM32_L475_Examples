@@ -194,13 +194,15 @@ void whyNotReady() {
 const int kTapLines = 24;
 int g_tapScanLines = 0;
 bool g_tapInScan = false;
-#if WIFI_SOCKET_TAP
+// The socket commands' answers: the first kTapSockLines with
+// WIFI_SOCKET_TAP, and again (wifi_socket_tap_arm()) when the setup access
+// point starts, to see what the module says to a phone there.
 const unsigned kTapSockLines = 60;   // then quiet, so the log isn't flooded
 const unsigned kTapLast = 64;
-unsigned g_tapSockLines = 0;
+volatile unsigned g_tapSockLimit = WIFI_SOCKET_TAP ? kTapSockLines : 0;
+volatile unsigned g_tapSockLines = 0;
 char g_tapLastPeer[kTapLast];
 char g_tapLastMsg[kTapLast];
-#endif
 
 void tapText(const char* tag, const char* cmd, unsigned cmdLen, const char* p, unsigned n) {
 	char line[84];
@@ -298,6 +300,17 @@ void logRecentCmds() {
 	}
 }
 
+} // namespace
+
+void wifi_socket_tap_arm(unsigned lines) {
+	g_tapLastPeer[0] = 0;
+	g_tapLastMsg[0] = 0;
+	g_tapSockLines = 0;
+	g_tapSockLimit = lines;
+}
+
+namespace {
+
 void wifiAnswerTap(void*, const eswifi::Answer& a) {
 	rememberCmd(a);
 	if (a.scan) {
@@ -327,21 +340,19 @@ void wifiAnswerTap(void*, const eswifi::Answer& a) {
 		return;
 	}
 	if (a.result == 1) { tapText("ERROR", a.cmd, a.cmdLen, a.body, a.bodyLen); return; }
-#if WIFI_SOCKET_TAP
 	// The socket commands' answers (P0..P8; P? and MR only when the answer
 	// changes, since they are polled): to see what the module says while a
 	// server listens. None of them carries the passphrase.
-	if (a.cmdLen >= 2 && (a.cmd[0] == 'P' || (a.cmd[0] == 'M' && a.cmd[1] == 'R')) && g_tapSockLines < kTapSockLines) {
+	if (a.cmdLen >= 2 && (a.cmd[0] == 'P' || (a.cmd[0] == 'M' && a.cmd[1] == 'R')) && g_tapSockLines < g_tapSockLimit) {
 		const bool polled = a.cmd[1] == '?' || a.cmd[1] == 'R';
 		char *last = a.cmd[1] == '?' ? g_tapLastPeer : g_tapLastMsg;
 		const unsigned n = a.bodyLen < kTapLast - 1 ? a.bodyLen : kTapLast - 1;
 		if (polled && strlen(last) == n && memcmp(last, a.body, n) == 0) return;
 		if (polled) { memcpy(last, a.body, n); last[n] = 0; }
 		tapText(a.result == 0 ? "sock OK" : "sock", a.cmd, a.cmdLen, a.body, a.bodyLen);
-		++g_tapSockLines;
+		g_tapSockLines = g_tapSockLines + 1;
 		return;
 	}
-#endif
 	// The module's firmware and the join's answer (the SSID and the address;
 	// C? isn't logged: it carries the passphrase).
 	const bool info = a.cmdLen == 2 && ((a.cmd[0] == 'I' && a.cmd[1] == '?') || (a.cmd[0] == 'C' && a.cmd[1] == '0'));

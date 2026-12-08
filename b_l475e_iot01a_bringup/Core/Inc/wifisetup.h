@@ -26,4 +26,8 @@ void wifisetup_attach(xWifi &wifi, eswifi::Ism43362 &chip);
 // B1 changed (its EXTI): held AP_HOLD_MS starts the setup access point.
 void wifisetup_button_from_isr();
 
+/* The module's socket answers (P..., and P?/MR when they change) to the log
+ * again, the next `lines` of them (bringup.cpp). */
+void wifi_socket_tap_arm(unsigned lines);
+
 #endif
