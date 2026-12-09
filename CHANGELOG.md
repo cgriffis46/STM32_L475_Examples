@@ -10,14 +10,16 @@
   page answers ERROR after about 100 s, seen on the board 2026-12-09), the log
   says so and that the page starts again, instead of "no answer in 605 s".
   Synced from Claude-iTransport 7f56bdf. Checked: builds for the board with no new
-  warnings. Not run on the board.
+  warnings. Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 - A network picked on the module's setup page is stored now: the Wi-Fi
   thread never waited for the store flag (`kStore`), so `storePage()` never
   ran and `/etc/wifi` stayed empty (the owner's run, 2026-12-08: joined
   "claude" from the page, no "stored" line, nothing to join after a reset).
   Synced from Claude-iTransport 3be7a17. Checked: builds for the board with
-  no new warnings (226 KB flash, 75.1 KB SRAM1). Not run on the board.
+  no new warnings (226 KB flash, 75.1 KB SRAM1). On the board (2026-12-09):
+  "network "claude" from the module's setup page stored", and after a reset
+  `stored network: "claude"` and rejoined ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 ### 2026-12-08
 
@@ -30,7 +32,7 @@
   The log says "the module's setup page joined a network" and "network ...
   stored"; the passphrase is never logged. Synced from Claude-iTransport
   c151758 (`Param::provisioned`). Checked: builds for the board with no new
-  warnings (226 KB flash, 75.1 KB SRAM1). Not run on the board.
+  warnings (226 KB flash, 75.1 KB SRAM1). Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 #### Changed
 
@@ -45,7 +47,7 @@
   Claude-iTransport ac2b002 (`apStartTimeoutMs`). Checked: builds for the
   board with no new warnings (225 KB flash, 75.1 KB SRAM1). Not run on the
   board; what the module does after its page joins a network (the driver
-  doesn't read A0's "[DHCP ]" address yet) is to be seen.
+  doesn't read A0's "[DHCP ]" address yet) is to be seen ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 #### Fixed
 
@@ -54,7 +56,7 @@
   its own flag. It follows the module at each link-up now (synced from
   Claude-iTransport 915d790), so the page's join logs "the module's setup
   page joined a network" as meant. Checked: builds for the board with no new
-  warnings. Not run on the board.
+  warnings. Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 - The setup access point now serves: on the board it came up at
   192.168.10.1 (`AD`) but every listen on it was refused ("[TCP  RC] Already
@@ -62,7 +64,7 @@
   UDP echo after `CD`. Synced from Claude-iTransport a0b6607, which resets
   the module before starting the access point once it has been used.
   Checked: the bring-up builds for the board with no new warnings (224 KB
-  flash, 75.0 KB SRAM1). Not run on the board.
+  flash, 75.0 KB SRAM1). Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 - The setup access point no longer resets the Wi-Fi module every 20 s: on
   the board ST's `A0` started the access point (a laptop joined) but was
@@ -70,7 +72,7 @@
   in 5 minutes). Synced from Claude-iTransport 00f2422, which starts it with
   Zephyr's `Z6=192.168.10.1` and `AD` instead. The access point's address
   should now be 192.168.10.1. Checked: the bring-up builds for the board
-  with no new warnings (224 KB flash, 75.0 KB SRAM1). Not run on the board.
+  with no new warnings (224 KB flash, 75.0 KB SRAM1). Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 #### Added
 
@@ -80,7 +82,7 @@
   module sees a phone's connection to 192.168.10.1 and what its `[AP DHCP]`
   messages say. `WIFI_SOCKET_TAP` still logs the first 60 from boot. Checked:
   the bring-up builds for the board with no new warnings (75.1 KB SRAM1).
-  Not run on the board.
+  Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 - The bring-up's setup access point and UDP echo (a test of the ISM43362's
   access point and UDP server before the captive portal): B1 (PC13, EXTI15_10
@@ -93,7 +95,7 @@
   Claude-iTransport d059f44 (`xWifi::startAccessPoint()`, `wifi ap`, the
   ISM43362's access point and responder). Checked: the bring-up builds for
   the board with no new warnings (219 KB flash, 73.2 KB SRAM1, SRAM2 full as
-  before), the ST trace and `l475_davis_iss` too. Not run on the board.
+  before), the ST trace and `l475_davis_iss` too. Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 - The repository, with the B-L475E-IOT01A's examples moved from
   cgriffis46/Claude-iTransport (where their history is, up to its commit
