@@ -306,7 +306,7 @@ private:
 
 	void loop() {
 		for (;;) {
-			const uint32_t f = osThreadFlagsWait(kJoin | kScan | kLeave | kButton | kAp, osFlagsWaitAny, osWaitForever);
+			const uint32_t f = osThreadFlagsWait(kJoin | kScan | kLeave | kButton | kAp | kStore, osFlagsWaitAny, osWaitForever);
 			if (f & 0x80000000u) continue;   // an error code
 			if (f & kLeave) {
 				wifi_->leave(5000);

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 2026-12-09
+
+#### Fixed
+
+- A network picked on the module's setup page is stored now: the Wi-Fi
+  thread never waited for the store flag (`kStore`), so `storePage()` never
+  ran and `/etc/wifi` stayed empty (the owner's run, 2026-12-08: joined
+  "claude" from the page, no "stored" line, nothing to join after a reset).
+  Synced from Claude-iTransport 3be7a17. Checked: builds for the board with
+  no new warnings (226 KB flash, 75.1 KB SRAM1). Not run on the board.
+
 ### 2026-12-08
 
 #### Added

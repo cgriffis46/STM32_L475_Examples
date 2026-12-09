@@ -1,5 +1,5 @@
 Copied by sync_from_claude_itransport.sh from cgriffis46/Claude-iTransport
-commit 915d790 (claude/affectionate-dijkstra-a87lxx, 2026-12-08)
+commit 3be7a17 (claude/affectionate-dijkstra-a87lxx, 2026-12-09)
 modules: iTransport iNetTransport isensor iDisplay iAuth iRadio iWeather (tests, examples and build output left out)
 also: iNetTransport/examples/stm32l432kc_atwin1500c_bringup/Core/Src/services.cpp, Core/Inc/services.h
 Change these files there, not here, then sync again.
