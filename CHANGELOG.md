@@ -2,9 +2,100 @@
 
 ## Unreleased
 
+### 2026-12-09
+
+#### Fixed
+
+- When A0 ends without a network (a wrong passphrase picked on the module's
+  page answers ERROR after about 100 s, seen on the board 2026-12-09), the log
+  says so and that the page starts again, instead of "no answer in 605 s".
+  Synced from Claude-iTransport 7f56bdf. Checked: builds for the board with no new
+  warnings. Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
+
+- A network picked on the module's setup page is stored now: the Wi-Fi
+  thread never waited for the store flag (`kStore`), so `storePage()` never
+  ran and `/etc/wifi` stayed empty (the owner's run, 2026-12-08: joined
+  "claude" from the page, no "stored" line, nothing to join after a reset).
+  Synced from Claude-iTransport 3be7a17. Checked: builds for the board with
+  no new warnings (226 KB flash, 75.1 KB SRAM1). On the board (2026-12-09):
+  "network "claude" from the module's setup page stored", and after a reset
+  `stored network: "claude"` and rejoined ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
+
 ### 2026-12-08
 
 #### Added
+
+- A network picked on the module's own setup page (the setup access point,
+  `A0`, http://192.168.10.1/) is stored to `/etc/wifi`, so a restart joins it
+  again, and the board is a station on it at once (link checks and rejoins as
+  after any join; before, the firmware thought the access point was still up).
+  The log says "the module's setup page joined a network" and "network ...
+  stored"; the passphrase is never logged. Synced from Claude-iTransport
+  c151758 (`Param::provisioned`). Checked: builds for the board with no new
+  warnings (226 KB flash, 75.1 KB SRAM1). Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
+
+#### Changed
+
+- The setup access point is started with the module's own `A0` for now
+  (`WIFI_AP_A0`, 1; 0 puts back `AD`): on the board our page on port 80 got
+  no connections, because the module's own small web server answers there (a
+  404), and Inventek's AT command manual (DOC-UM-20035-4.3) says `A0` runs
+  the module's setup page and answers only once a network is picked there.
+  It now waits `WIFI_AP_A0_TIMEOUT_MS` (10 min) instead of 20 s, and the
+  log tells you to open http://192.168.10.1/. The answer is logged: its
+  "[...]" lines as they are, any other line only by its length. Synced from
+  Claude-iTransport ac2b002 (`apStartTimeoutMs`). Checked: builds for the
+  board with no new warnings (225 KB flash, 75.1 KB SRAM1). Not run on the
+  board; what the module does after its page joins a network (the driver
+  doesn't read A0's "[DHCP ]" address yet) is to be seen ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
+
+#### Fixed
+
+- After the module's setup page joined a network, the bring-up still said
+  "access point up" (the log line and the stats): `xWifi::accessPoint()` kept
+  its own flag. It follows the module at each link-up now (synced from
+  Claude-iTransport 915d790), so the page's join logs "the module's setup
+  page joined a network" as meant. Checked: builds for the board with no new
+  warnings. Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
+
+- The setup access point now serves: on the board it came up at
+  192.168.10.1 (`AD`) but every listen on it was refused ("[TCP  RC] Already
+  Connected"), the module still holding the home network's web server and
+  UDP echo after `CD`. Synced from Claude-iTransport a0b6607, which resets
+  the module before starting the access point once it has been used.
+  Checked: the bring-up builds for the board with no new warnings (224 KB
+  flash, 75.0 KB SRAM1). Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
+
+- The setup access point no longer resets the Wi-Fi module every 20 s: on
+  the board ST's `A0` started the access point (a laptop joined) but was
+  never answered, so the driver reset the module and tried again (8 resets
+  in 5 minutes). Synced from Claude-iTransport 00f2422, which starts it with
+  Zephyr's `Z6=192.168.10.1` and `AD` instead. The access point's address
+  should now be 192.168.10.1. Checked: the bring-up builds for the board
+  with no new warnings (224 KB flash, 75.0 KB SRAM1). Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
+
+#### Added
+
+- The setup access point's first 20 socket answers are logged (P0..P8, and
+  P? and MR when they change; `AP_SOCKET_TAP_LINES`, 0 to turn off), armed
+  each time `wifi ap` or the B1 hold starts it, so `log 32` shows whether the
+  module sees a phone's connection to 192.168.10.1 and what its `[AP DHCP]`
+  messages say. `WIFI_SOCKET_TAP` still logs the first 60 from boot. Checked:
+  the bring-up builds for the board with no new warnings (75.1 KB SRAM1).
+  Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
+
+- The bring-up's setup access point and UDP echo (a test of the ISM43362's
+  access point and UDP server before the captive portal): B1 (PC13, EXTI15_10
+  on both edges) held 5 s, or the shell's `wifi ap`, starts a WPA2 access
+  point "L475-xxxxxx" on channel 6 with a 12-character password from the RNG
+  (`provision::makePassword()`, made once a boot, RAM only, shown by `wifi ap`
+  and in the log); a UDP echo on port 7 (`WIFI_UDP_ECHO`), the first 20
+  datagrams logged with their sender; a stats line for the access point and
+  UDP. `board_random()`, and `board_rng_init()` started once. Synced from
+  Claude-iTransport d059f44 (`xWifi::startAccessPoint()`, `wifi ap`, the
+  ISM43362's access point and responder). Checked: the bring-up builds for
+  the board with no new warnings (219 KB flash, 73.2 KB SRAM1, SRAM2 full as
+  before), the ST trace and `l475_davis_iss` too. Not run on the board ([#1](https://github.com/cgriffis46/STM32_L475_Examples/pull/1)).
 
 - The repository, with the B-L475E-IOT01A's examples moved from
   cgriffis46/Claude-iTransport (where their history is, up to its commit

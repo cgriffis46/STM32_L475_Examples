@@ -20,6 +20,10 @@
  *
  *   I2C2 (AF4; ST's BSP stm32l475e_iot01.c): SCL PB10, SDA PB11
  *     HTS221 0x5F (humidity, temperature), LPS22HB 0x5D (pressure)
+ *
+ *   B1 (USER, blue): PC13, low while pressed, EXTI15_10 on both edges
+ *     (ST's BSP: USER_BUTTON_PIN, falling edge for a press; the board's
+ *     pull-up, so none inside)
  */
 #ifndef MAIN_H
 #define MAIN_H
@@ -48,6 +52,8 @@ extern "C" {
 #define BLE_RST_GPIO_Port    GPIOA
 #define LED_Pin              GPIO_PIN_14
 #define LED_GPIO_Port        GPIOB
+#define BUTTON_Pin           GPIO_PIN_13
+#define BUTTON_GPIO_Port     GPIOC
 
 extern SPI_HandleTypeDef  hspi3;    /* ISM43362, 16-bit words */
 extern UART_HandleTypeDef huart1;   /* log */

@@ -194,13 +194,15 @@ void whyNotReady() {
 const int kTapLines = 24;
 int g_tapScanLines = 0;
 bool g_tapInScan = false;
-#if WIFI_SOCKET_TAP
+// The socket commands' answers: the first kTapSockLines with
+// WIFI_SOCKET_TAP, and again (wifi_socket_tap_arm()) when the setup access
+// point starts, to see what the module says to a phone there.
 const unsigned kTapSockLines = 60;   // then quiet, so the log isn't flooded
 const unsigned kTapLast = 64;
-unsigned g_tapSockLines = 0;
+volatile unsigned g_tapSockLimit = WIFI_SOCKET_TAP ? kTapSockLines : 0;
+volatile unsigned g_tapSockLines = 0;
 char g_tapLastPeer[kTapLast];
 char g_tapLastMsg[kTapLast];
-#endif
 
 void tapText(const char* tag, const char* cmd, unsigned cmdLen, const char* p, unsigned n) {
 	char line[84];
@@ -298,6 +300,17 @@ void logRecentCmds() {
 	}
 }
 
+} // namespace
+
+void wifi_socket_tap_arm(unsigned lines) {
+	g_tapLastPeer[0] = 0;
+	g_tapLastMsg[0] = 0;
+	g_tapSockLines = 0;
+	g_tapSockLimit = lines;
+}
+
+namespace {
+
 void wifiAnswerTap(void*, const eswifi::Answer& a) {
 	rememberCmd(a);
 	if (a.scan) {
@@ -327,21 +340,46 @@ void wifiAnswerTap(void*, const eswifi::Answer& a) {
 		return;
 	}
 	if (a.result == 1) { tapText("ERROR", a.cmd, a.cmdLen, a.body, a.bodyLen); return; }
-#if WIFI_SOCKET_TAP
 	// The socket commands' answers (P0..P8; P? and MR only when the answer
 	// changes, since they are polled): to see what the module says while a
 	// server listens. None of them carries the passphrase.
-	if (a.cmdLen >= 2 && (a.cmd[0] == 'P' || (a.cmd[0] == 'M' && a.cmd[1] == 'R')) && g_tapSockLines < kTapSockLines) {
+	if (a.cmdLen >= 2 && (a.cmd[0] == 'P' || (a.cmd[0] == 'M' && a.cmd[1] == 'R')) && g_tapSockLines < g_tapSockLimit) {
 		const bool polled = a.cmd[1] == '?' || a.cmd[1] == 'R';
 		char *last = a.cmd[1] == '?' ? g_tapLastPeer : g_tapLastMsg;
 		const unsigned n = a.bodyLen < kTapLast - 1 ? a.bodyLen : kTapLast - 1;
 		if (polled && strlen(last) == n && memcmp(last, a.body, n) == 0) return;
 		if (polled) { memcpy(last, a.body, n); last[n] = 0; }
 		tapText(a.result == 0 ? "sock OK" : "sock", a.cmd, a.cmdLen, a.body, a.bodyLen);
-		++g_tapSockLines;
+		g_tapSockLines = g_tapSockLines + 1;
 		return;
 	}
-#endif
+	// The access point's start (A0, AD): its "[...]" lines as they are (the
+	// manual's are [AP ], [WEB SVR], [AP DHCP], [JOIN ], [DHCP ]); any other
+	// line only by its length, in case one carries a password.
+	if (a.cmdLen == 2 && a.cmd[0] == 'A' && (a.cmd[1] == '0' || a.cmd[1] == 'D')) {
+		const char* tag = a.result == 0 ? "ap OK" : "ap";
+		const char* p = a.body;
+		const char* end = a.body + a.bodyLen;
+		bool any = false;
+		while (p < end) {
+			const char* nl = p;
+			while (nl < end && *nl != '\n' && *nl != '\r') ++nl;
+			const unsigned n = static_cast<unsigned>(nl - p);
+			if (n > 0 && !(n == 2 && p[0] == '>' && p[1] == ' ')) {
+				if (p[0] == '[') {
+					tapText(tag, a.cmd, a.cmdLen, p, n);
+				} else {
+					char len[40];
+					snprintf(len, sizeof len, "(a line of %u characters)", n);
+					tapText(tag, a.cmd, a.cmdLen, len, static_cast<unsigned>(strlen(len)));
+				}
+				any = true;
+			}
+			p = nl + 1;
+		}
+		if (!any) tapText(tag, a.cmd, a.cmdLen, "", 0);
+		return;
+	}
 	// The module's firmware and the join's answer (the SSID and the address;
 	// C? isn't logged: it carries the passphrase).
 	const bool info = a.cmdLen == 2 && ((a.cmd[0] == 'I' && a.cmd[1] == '?') || (a.cmd[0] == 'C' && a.cmd[1] == '0'));
@@ -392,6 +430,25 @@ void wifiFaultTap(void*, const eswifi::Fault& f) {
 #endif
 }
 
+#if WIFI_UDP_ECHO
+// The UDP echo (the ISM43362's responder): each datagram back to its
+// sender, the first few logged with the sender as the module named it.
+class UdpEcho : public iUdpResponder {
+public:
+	size_t respond(const IpAddress &from, uint16_t fromPort, uint8_t *, size_t len, size_t cap, uint32_t) override {
+		if (++count_ <= 20) {
+			char a[16];
+			log_printf("[udp] %u bytes from %s:%u, echoed%s", static_cast<unsigned>(len), from.format(a),
+			           static_cast<unsigned>(fromPort), count_ == 20 ? " (the last one logged)" : "");
+		}
+		return len <= cap ? len : 0;
+	}
+
+private:
+	uint32_t count_ = 0;
+};
+#endif
+
 void wifiStart() {
 	static const Stm32EsWifiPins pins = {
 		WIFI_CS_GPIO_Port, WIFI_CS_Pin,
@@ -409,6 +466,16 @@ void wifiStart() {
 	// longer (es_wifi_conf_template.h: ES_WIFI_TIMEOUT 0xFFFF ms).
 	param.cmdTimeoutMs = WIFI_CMD_TIMEOUT_MS;
 	param.slowAnswerMs = 1000;           // logged as "[wifi] slow: ..."
+#if WIFI_AP_A0
+	param.apStart = eswifi::Param::ApStart::A0;   // the module's own setup page
+	param.apStartTimeoutMs = WIFI_AP_A0_TIMEOUT_MS;
+	param.provisioned = wifisetup_provisioned;    // the network picked there, to /etc/wifi
+#endif
+#if WIFI_UDP_ECHO
+	static UdpEcho echo;
+	param.responder = &echo;             // socket 3: three left for the rest
+	param.responderPort = WIFI_UDP_ECHO_PORT;
+#endif
 	RAM2_BSS static eswifi::Ism43362 chip(param, bus);
 	xNetInterface::Config cfg;
 	cfg.maxSockets = eswifi::kSockets;   // the echo clients and one spare
@@ -585,6 +652,11 @@ void statsLine(uint32_t upMs) {
 	           static_cast<unsigned long>(s.rxBytes), static_cast<unsigned long>(s.txBytes),
 	           static_cast<unsigned long>(g_stats.connections));
 	logChipStats("[stats] wifi: ");
+	log_printf("[stats] wifi: access point %s, phones given addresses %lu; udp in %lu, out %lu, dropped %lu, starts %lu",
+	           g_wifi->accessPoint() ? (g_wifi->linkUp() ? "up" : "starting") : "off",
+	           static_cast<unsigned long>(s.apAssigned), static_cast<unsigned long>(s.udpIn),
+	           static_cast<unsigned long>(s.udpOut), static_cast<unsigned long>(s.udpDropped),
+	           static_cast<unsigned long>(s.udpStarts));
 #if BRINGUP_LOG
 	if (g_resetLog != nullptr) {
 		const ResetLog::Stats r = g_resetLog->stats();
@@ -673,9 +745,10 @@ int aws_rssi() {
 }
 #endif
 
-// CMD/DATA READY's rising edge (EXTI1).
+// CMD/DATA READY's rising edge (EXTI1); B1's edges (EXTI15_10).
 extern "C" void HAL_GPIO_EXTI_Callback(uint16_t pin) {
 	if (pin == WIFI_READY_Pin && g_bus != nullptr) g_bus->onReadyRiseFromIsr();
+	if (pin == BUTTON_Pin) wifisetup_button_from_isr();
 }
 
 void bringup_start() {

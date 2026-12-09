@@ -7,6 +7,7 @@
 
 #include "main.h"
 #include "board.h"
+#include "cmsis_os2.h"
 #include "config.h"
 #include "HttpDate.h"
 
@@ -170,6 +171,18 @@ static void gpio_init(void) {
 	HAL_GPIO_Init(WIFI_READY_GPIO_Port, &g);
 	HAL_NVIC_SetPriority(EXTI1_IRQn, kIrqPriority, 0);
 	HAL_NVIC_EnableIRQ(EXTI1_IRQn);
+
+	// B1: each edge is an interrupt; the thread that wants it times the hold.
+	g.Mode = GPIO_MODE_IT_RISING_FALLING;
+	g.Pull = GPIO_NOPULL;
+	g.Pin = BUTTON_Pin;
+	HAL_GPIO_Init(BUTTON_GPIO_Port, &g);
+	HAL_NVIC_SetPriority(EXTI15_10_IRQn, kIrqPriority, 0);
+	HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+}
+
+int board_button_pressed(void) {
+	return HAL_GPIO_ReadPin(BUTTON_GPIO_Port, BUTTON_Pin) == GPIO_PIN_RESET;
 }
 
 static void spi3_init(void) {
@@ -358,6 +371,7 @@ void board_init(void) {
 // detection wants its clock above HCLK / 16 (5 MHz): general knowledge of
 // RM0351, not checked here. 0 if it didn't start.
 int board_rng_init(void) {
+	if (hrng.Instance == RNG && HAL_RNG_GetState(&hrng) == HAL_RNG_STATE_READY) return 1;   // started already
 	RCC_PeriphCLKInitTypeDef pc = {};
 	pc.PeriphClockSelection = RCC_PERIPHCLK_RNG;
 	pc.RngClockSelection = RCC_RNGCLKSOURCE_PLL;   // also enables the PLL's 48M1CLK (Q) output
@@ -367,6 +381,23 @@ int board_rng_init(void) {
 	if (HAL_RNG_Init(&hrng) != HAL_OK) return 0;
 	uint32_t r;
 	return HAL_RNG_GenerateRandomNumber(&hrng, &r) == HAL_OK;
+}
+
+// The HAL's handle is locked per call: another thread's call at the same
+// moment answers HAL_BUSY, tried again a tick later (a few times at most).
+int board_random(uint8_t *out, size_t n) {
+	while (n > 0) {
+		uint32_t r = 0;
+		int tries = 0;
+		HAL_StatusTypeDef st;
+		while ((st = HAL_RNG_GenerateRandomNumber(&hrng, &r)) == HAL_BUSY && ++tries < 5) osDelay(1);
+		if (st != HAL_OK) return 0;
+		for (int i = 0; i < 4 && n > 0; ++i, --n) {
+			*out++ = static_cast<uint8_t>(r);
+			r >>= 8;
+		}
+	}
+	return 1;
 }
 
 // ---- MSP: pins, clocks and NVIC behind each HAL_xxx_Init ----
@@ -450,6 +481,7 @@ extern "C" void HAL_QSPI_MspInit(QSPI_HandleTypeDef *h) {
 extern "C" void SPI3_IRQHandler(void) { HAL_SPI_IRQHandler(&hspi3); }
 extern "C" void QUADSPI_IRQHandler(void) { HAL_QSPI_IRQHandler(&hqspi); }
 extern "C" void EXTI1_IRQHandler(void) { HAL_GPIO_EXTI_IRQHandler(WIFI_READY_Pin); }
+extern "C" void EXTI15_10_IRQHandler(void) { HAL_GPIO_EXTI_IRQHandler(BUTTON_Pin); }
 extern "C" void USART1_IRQHandler(void) { HAL_UART_IRQHandler(&huart1); }
 extern "C" void I2C2_EV_IRQHandler(void) { HAL_I2C_EV_IRQHandler(&hi2c2); }
 extern "C" void I2C2_ER_IRQHandler(void) { HAL_I2C_ER_IRQHandler(&hi2c2); }

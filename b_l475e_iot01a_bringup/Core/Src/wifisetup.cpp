@@ -6,15 +6,23 @@
  * and wipes its own copies. The thread reads it back for each join, hands
  * it to xWifi::join() and wipes its copy; the driver keeps one for its own
  * rejoins. Anyone who can read the QSPI flash can read it.
+ *
+ * The setup access point: B1 held AP_HOLD_MS (its edges wake the thread,
+ * which times the hold) or the shell's `wifi ap`. Its password is made from
+ * the RNG the first time in each boot, kept in RAM only and printed in the
+ * log (the USB cable is the proof of presence). A join (a stored network,
+ * `wifi join`) ends it.
  */
 
 #include <new>
+#include <stdio.h>
 #include <string.h>
 #include "main.h"
 #include "cmsis_os2.h"
 #include "config.h"
 #include "log.h"
 #include "flash.h"
+#include "board.h"
 #include "wifisetup.h"
 
 #if BRINGUP_LITTLEFS
@@ -23,11 +31,14 @@
 #include "WifiSettings.h"
 #include "Ism43362.h"
 #include "xWifi.h"
+#include "WifiProvisioner.h"   // provision::makePassword()
 #include "ram2.h"
 
 namespace {
 
-constexpr uint32_t kJoin = 1u << 0, kScan = 1u << 1, kLeave = 1u << 2;
+constexpr uint32_t kJoin = 1u << 0, kScan = 1u << 1, kLeave = 1u << 2, kButton = 1u << 3, kAp = 1u << 4,
+                   kStore = 1u << 5;
+constexpr size_t kApPassChars = 12;   // about 70 bits (makePassword's alphabet)
 constexpr uint8_t kMaxScan = 10;   // xShell::kMaxNets: what the shell shows
 
 void wipe(void *p, size_t n) {
@@ -114,9 +125,47 @@ public:
 		return true;
 	}
 
+	// The shell's `wifi ap`: the name and password to show, and the start
+	// left to the thread (xWifi waits for the module).
+	bool startAccessPoint(char *ssid, char *pass) override {
+		if (!apCredentials(ssid, pass)) return false;
+		osThreadFlagsSet(thread_, kAp);
+		return true;
+	}
+
+	// The module's own setup page (A0) joined a network: from the driver's
+	// thread (eswifi::Param::provisioned), so only copied here; this thread
+	// stores it.
+	void provisioned(const char *ssid, const char *pass) {
+		if (strlen(ssid) >= sizeof page_.ssid || strlen(pass) >= sizeof page_.pass) return;
+		osMutexAcquire(mu_, osWaitForever);
+		page_.wipe();
+		strcpy(page_.ssid, ssid);
+		strcpy(page_.pass, pass);
+		strcpy(joinedSsid_, ssid);
+		pageHave_ = true;
+		osMutexRelease(mu_);
+		if (thread_ != nullptr) osThreadFlagsSet(thread_, kStore);
+	}
+
+	// From B1's interrupt.
+	void buttonFromIsr() {
+		if (thread_ != nullptr) osThreadFlagsSet(thread_, kButton);
+	}
+
 	void status(idisplay::xWifiStatus &out) override {
 		out = idisplay::xWifiStatus();
 		osMutexAcquire(mu_, osWaitForever);
+		if (wifi_ != nullptr && wifi_->accessPoint()) {
+			xWifi *w = wifi_;
+			out.accessPoint = true;
+			out.stored = stored_;
+			strcpy(out.ssid, apSsid_);
+			osMutexRelease(mu_);
+			out.joined = w->linkUp();
+			if (out.joined && w->hasAddress()) w->address().ip.format(out.address);
+			return;
+		}
 		out.stored = stored_;
 		strcpy(out.ssid, stored_ ? ssid_ : joinedSsid_);
 		xWifi *w = wifi_;
@@ -131,6 +180,34 @@ public:
 	}
 
 private:
+	// The network the module's page joined, to /etc/wifi (not joined again:
+	// the module is on it already).
+	void storePage() {
+		WifiSettings s;
+		osMutexAcquire(mu_, osWaitForever);
+		const bool have = pageHave_;
+		if (have) s = page_;
+		page_.wipe();
+		pageHave_ = false;
+		osMutexRelease(mu_);
+		if (!have) return;
+		uint8_t buf[WifiSettings::kMaxBlob];
+		size_t len = 0;
+		const bool ok = blob_ != nullptr && s.encode(buf, sizeof buf, len) && blob_->save(buf, len);
+		wipe(buf, sizeof buf);
+		if (ok) {
+			osMutexAcquire(mu_, osWaitForever);
+			stored_ = true;
+			strcpy(ssid_, s.ssid);
+			osMutexRelease(mu_);
+			log_printf("[wifi] network \"%s\" from the module's setup page stored", s.ssid);
+		} else {
+			log_printf("[wifi] network \"%s\" from the module's setup page NOT stored (%s): joined until a restart",
+			           s.ssid, blob_ == nullptr ? "no flash" : s.valid() ? "the flash refused it" : "not a valid WPA2 passphrase");
+		}
+		s.wipe();
+	}
+
 	LittleFsBlob::Load load(WifiSettings &s) {
 		if (blob_ == nullptr) return LittleFsBlob::Load::Failed;
 		uint8_t buf[WifiSettings::kMaxBlob];
@@ -141,11 +218,106 @@ private:
 		return l;
 	}
 
+	static bool rngFill(uint8_t *out, size_t n, void *) { return board_random(out, n) != 0; }
+
+	// The access point's name and password (made the first time), copied
+	// out. false: the module isn't up yet, or the RNG gave nothing.
+	bool apCredentials(char *ssid, char *pass) {
+		osMutexAcquire(mu_, osWaitForever);
+		bool ok = chip_ != nullptr;
+		if (ok && apPass_[0] == 0) {
+			if (!rngStarted_) rngStarted_ = board_rng_init() != 0;
+			ok = rngStarted_ && provision::makePassword(apPass_, sizeof apPass_, kApPassChars, rngFill, nullptr);
+			if (!ok) wipe(apPass_, sizeof apPass_);
+		}
+		if (ok) {
+			const MacAddress mac = chip_->mac();
+			snprintf(apSsid_, sizeof apSsid_, "L475-%02X%02X%02X", mac.b[3], mac.b[4], mac.b[5]);
+			strcpy(ssid, apSsid_);
+			strcpy(pass, apPass_);
+		}
+		osMutexRelease(mu_);
+		if (!ok) log_printf("[wifi] no access point: %s", chip_ == nullptr ? "the module isn't up yet" : "the RNG gave nothing");
+		return ok;
+	}
+
+	// B1 went down (or bounced): it must stay down AP_HOLD_MS. Each edge
+	// wakes the wait; a release is a level read twice 30 ms apart.
+	void button() {
+		if (!board_button_pressed()) return;   // a release, or a bounce
+		const uint32_t t0 = osKernelGetTickCount();
+		log_printf("[wifi] B1 down: hold it %u s for the setup access point", static_cast<unsigned>(AP_HOLD_MS / 1000));
+		for (;;) {
+			const uint32_t held = osKernelGetTickCount() - t0;
+			if (held >= AP_HOLD_MS) break;
+			osThreadFlagsWait(kButton, osFlagsWaitAny, AP_HOLD_MS - held);   // an edge, or the time
+			if (!board_button_pressed()) {
+				osDelay(30);
+				if (!board_button_pressed()) {
+					log_printf("[wifi] B1 released after %lu ms: no access point",
+					           static_cast<unsigned long>(osKernelGetTickCount() - t0));
+					return;
+				}
+			}
+		}
+		log_printf("[wifi] B1 held %u s", static_cast<unsigned>(AP_HOLD_MS / 1000));
+		startAp();
+	}
+
+	void startAp() {
+		char ssid[33];
+		char pass[sizeof apPass_];
+		if (!apCredentials(ssid, pass)) return;
+		log_printf("[wifi] setup access point \"%s\", WPA2 password %s, channel %u: starting", ssid, pass,
+		           static_cast<unsigned>(AP_CHANNEL));
+		wifi_socket_tap_arm(AP_SOCKET_TAP_LINES);   // what the module says to a phone, in the log
+		const uint32_t t0 = osKernelGetTickCount();
+#if WIFI_AP_A0
+		log_printf("[wifi] A0: join \"%s\", open http://192.168.10.1/ (the module's own page) and pick a network "
+		           "there within %lu min; the module answers only then", ssid,
+		           static_cast<unsigned long>(WIFI_AP_A0_TIMEOUT_MS / 60000));
+		const uint32_t apWaitMs = WIFI_AP_A0_TIMEOUT_MS + 5000;
+#else
+		const uint32_t apWaitMs = 20000;
+#endif
+		const bool ok = wifi_->startAccessPoint(ssid, pass, AP_CHANNEL, apWaitMs);
+		wipe(pass, sizeof pass);
+		osMutexAcquire(mu_, osWaitForever);
+		if (!pageHave_) joinedSsid_[0] = 0;
+		osMutexRelease(mu_);
+		if (ok && !wifi_->accessPoint()) {
+			char a[16] = "?";
+			if (wifi_->hasAddress()) wifi_->address().ip.format(a);
+			log_printf("[wifi] the module's setup page joined a network after %lu s: %s, the access point shut",
+			           static_cast<unsigned long>((osKernelGetTickCount() - t0) / 1000), a);
+		} else if (ok) {
+			char a[16] = "?";
+			if (wifi_->hasAddress()) wifi_->address().ip.format(a);
+			log_printf("[wifi] access point up in %lu ms at %s: join \"%s\", then http://%s/ (and UDP echo on :%u)",
+			           static_cast<unsigned long>(osKernelGetTickCount() - t0), a, ssid, a,
+			           static_cast<unsigned>(WIFI_UDP_ECHO_PORT));
+		} else {
+			const uint32_t s = (osKernelGetTickCount() - t0) / 1000;
+#if WIFI_AP_A0
+			// On the board (2026-12-09) a wrong passphrase picked on the page
+			// ended A0 with ERROR; the driver starts it again after rejoinMs,
+			// and a later pick joins and is stored.
+			if (s + 5 < apWaitMs / 1000) {
+				log_printf("[wifi] A0 ended after %lu s without a network (refused, or a wrong passphrase picked on "
+				           "the page): the module's page starts again in a few seconds, pick the network again",
+				           static_cast<unsigned long>(s));
+				return;
+			}
+#endif
+			log_printf("[wifi] the access point didn't start (no answer in %lu s)", static_cast<unsigned long>(s));
+		}
+	}
+
 	static void run(void *self) { static_cast<BringupWifi *>(self)->loop(); }
 
 	void loop() {
 		for (;;) {
-			const uint32_t f = osThreadFlagsWait(kJoin | kScan | kLeave, osFlagsWaitAny, osWaitForever);
+			const uint32_t f = osThreadFlagsWait(kJoin | kScan | kLeave | kButton | kAp | kStore, osFlagsWaitAny, osWaitForever);
 			if (f & 0x80000000u) continue;   // an error code
 			if (f & kLeave) {
 				wifi_->leave(5000);
@@ -153,6 +325,9 @@ private:
 			}
 			if (f & kJoin) join();
 			if (f & kScan) scan();
+			if (f & kButton) button();
+			if (f & kAp) startAp();
+			if (f & kStore) storePage();
 		}
 	}
 
@@ -212,6 +387,11 @@ private:
 	char joinedSsid_[33] = {0};
 	int scanState_ = -1;
 	idisplay::xWifiNetwork nets_[kMaxScan] = {};
+	bool rngStarted_ = false;
+	char apSsid_[33] = {0};
+	char apPass_[kApPassChars + 1] = {0};   // this boot's; RAM only
+	WifiSettings page_;                     // from the module's page, until stored (then wiped)
+	bool pageHave_ = false;
 };
 
 RAM2_BSS BringupWifi g_setup;
@@ -230,10 +410,20 @@ void wifisetup_attach(xWifi &wifi, eswifi::Ism43362 &chip) {
 	if (g_init) g_setup.attach(wifi, chip);
 }
 
+void wifisetup_button_from_isr() {
+	if (g_init) g_setup.buttonFromIsr();
+}
+
+void wifisetup_provisioned(void *, const char *ssid, const char *pass, uint8_t) {
+	if (g_init) g_setup.provisioned(ssid, pass);
+}
+
 #else  // no LittleFS: no store, no setup
 
 idisplay::iWifiSetup *wifisetup() { return nullptr; }
 void wifisetup_init() {}
 void wifisetup_attach(xWifi &, eswifi::Ism43362 &) {}
+void wifisetup_button_from_isr() {}
+void wifisetup_provisioned(void *, const char *, const char *, uint8_t) {}
 
 #endif

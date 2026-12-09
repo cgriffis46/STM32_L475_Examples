@@ -5,6 +5,7 @@
 #ifndef BRINGUP_BOARD_H
 #define BRINGUP_BOARD_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -18,6 +19,8 @@ int  board_lse_ok(void);
 uint32_t board_spi_hz(void);     /* SPI3's clock */
 int  board_rng_init(void);       /* the RNG (40 MHz from PLL Q), for TLS; 0 if it didn't start */
 const char *board_reset_cause(void);
+int  board_button_pressed(void); /* B1 (PC13) is down now */
+int  board_random(uint8_t *out, size_t n);   /* from the RNG (board_rng_init() first); 0 if it failed */
 int  board_i2c2_init(void);      /* I2C2 (PB10/PB11, 100 kHz): the HTS221 and LPS22HB; 0 if it failed */
 
 /* The RTC, on the LSE (else the LSI): UTC seconds since 1970, 2000..2099.
