@@ -6,6 +6,12 @@
 
 #### Fixed
 
+- When A0 ends without a network (a wrong passphrase picked on the module's
+  page answers ERROR after about 100 s, seen on the board 2026-12-09), the log
+  says so and that the page starts again, instead of "no answer in 605 s".
+  Synced from Claude-iTransport 7f56bdf. Checked: builds for the board with no new
+  warnings. Not run on the board.
+
 - A network picked on the module's setup page is stored now: the Wi-Fi
   thread never waited for the store flag (`kStore`), so `storePage()` never
   ran and `/etc/wifi` stayed empty (the owner's run, 2026-12-08: joined

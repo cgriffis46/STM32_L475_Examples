@@ -297,8 +297,19 @@ private:
 			           static_cast<unsigned long>(osKernelGetTickCount() - t0), a, ssid, a,
 			           static_cast<unsigned>(WIFI_UDP_ECHO_PORT));
 		} else {
-			log_printf("[wifi] the access point didn't start, or A0 ended (refused, or no answer in %lu s)",
-			           static_cast<unsigned long>(apWaitMs / 1000));
+			const uint32_t s = (osKernelGetTickCount() - t0) / 1000;
+#if WIFI_AP_A0
+			// On the board (2026-12-09) a wrong passphrase picked on the page
+			// ended A0 with ERROR; the driver starts it again after rejoinMs,
+			// and a later pick joins and is stored.
+			if (s + 5 < apWaitMs / 1000) {
+				log_printf("[wifi] A0 ended after %lu s without a network (refused, or a wrong passphrase picked on "
+				           "the page): the module's page starts again in a few seconds, pick the network again",
+				           static_cast<unsigned long>(s));
+				return;
+			}
+#endif
+			log_printf("[wifi] the access point didn't start (no answer in %lu s)", static_cast<unsigned long>(s));
 		}
 	}
 
