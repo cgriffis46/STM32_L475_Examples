@@ -169,9 +169,9 @@ bool waitFor(const char *what, uint32_t ms, F done) {
 
 void logChipStats(const char *prefix) {
 	const eswifi::Stats s = g_chip->stats();
-	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets, %lu relistens, %lu cleanups, READY rose %lu times, %lu transfers aborted",
+	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu for refused servers), %lu relistens, %lu cleanups, READY rose %lu times, %lu transfers aborted",
 	           prefix, static_cast<unsigned long>(s.commands), static_cast<unsigned long>(s.errors),
-	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts),
+	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts), static_cast<unsigned long>(s.staleResets),
 	           static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
 	           static_cast<unsigned long>(g_bus->esReadyRises()), static_cast<unsigned long>(g_bus->aborts()));
 }

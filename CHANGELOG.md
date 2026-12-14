@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### 2026-12-14
+
+#### Fixed
+
+- The web server stayed down after the Wi-Fi module refused every server
+  start with "[TCP  RC] Already Connected" (seen on the board 2026-12-14 after
+  a rejoin without a reset, up 27.7 h). The ISM43362 driver now resets the
+  module after two such refusals in a row; the stats line counts those resets
+  ("resets (N for refused servers)") and the reset log records them. Synced
+  from Claude-iTransport 1a9b860, which also brings iDisplay's `prog`
+  commands: `xShellProg.cpp` is compiled now (`xShellAuth.cpp` names it).
+  Checked: builds for the board with no new warnings. Not run on the board.
+
 ### 2026-12-09
 
 #### Fixed

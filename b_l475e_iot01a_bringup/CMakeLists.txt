@@ -244,6 +244,7 @@ if(WEB_HMI)
             "${IT}/hw/stm32/src/Stm32UartItCallbacks.cpp"   # the HAL's weak UART callbacks: compiled here
             "${IDISPLAY}/terminal/src/xShell.cpp"
             "${IDISPLAY}/terminal/src/xShellAuth.cpp"
+            "${IDISPLAY}/terminal/src/xShellProg.cpp"
             "${IDISPLAY}/terminal/src/xShellWifi.cpp"
             "${IDISPLAY}/terminal/src/xLogLines.cpp"
             "${IDISPLAY}/src/iTextSurface.cpp"              # xHmi draws (the shell's panel)
