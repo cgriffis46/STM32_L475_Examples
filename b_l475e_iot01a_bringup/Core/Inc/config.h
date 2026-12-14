@@ -61,6 +61,20 @@
 #ifndef WIFI_CMD_TIMEOUT_MS
 #define WIFI_CMD_TIMEOUT_MS 3000
 #endif
+/* While the web server listens, the driver sends P? only after the module says
+ * "Accepted", or this long after the last P? (the driver's default is 2000).
+ * On the board (2026-12-14) no "Accepted" ever came before a P?, so every
+ * accept waited for this: a page updated every 2 s. 500: within about half a
+ * second, about half the P?s of the old every-250-ms poll (P? is the command
+ * the module hung on). 0: the old poll. */
+#ifndef WIFI_PEER_BACKSTOP_MS
+#define WIFI_PEER_BACKSTOP_MS 500
+#endif
+/* The module's "Accepted" messages in the log with the command they came on
+ * (MR, or ahead of another answer): the first this many. 0: none. */
+#ifndef WIFI_ACCEPT_LOG_LINES
+#define WIFI_ACCEPT_LOG_LINES 40
+#endif
 /* 1: the module's answers to the socket commands (P0..P8, and P? and MR
  * when they change) in the log, the first 60 of them; for chasing the
  * module's socket behaviour. Off since the web server works on the board. */

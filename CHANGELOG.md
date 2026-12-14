@@ -4,6 +4,20 @@
 
 ### 2026-12-14
 
+#### Changed
+
+- Web page updates on the bring-up took up to 2 s (4 s with two browsers):
+  the module never said "Accepted" before a P? (stats "0 after an Accepted"),
+  so every connection waited for the driver's 2 s fallback P?. The fallback is
+  500 ms now (`WIFI_PEER_BACKSTOP_MS`, config.h; about half the P?s of the old
+  250 ms poll). The first 40 "Accepted" messages go to the log with the
+  command they came on (`[wifi] in MR: ...` or `[wifi] ahead of P?: ...`;
+  `WIFI_ACCEPT_LOG_LINES`), and the stats line counts them ("Accepted in MR N,
+  ahead M"), to find where this module puts them. Only MR's answer and
+  messages ahead of other answers are looked at, never C?'s. Synced from
+  Claude-iTransport 36a90a0. Checked: builds for the board with no new
+  warnings (230.8 KB flash, SRAM1 75.1 KB). Not run on the board.
+
 #### Fixed
 
 - The ISM43362 hung now and then on a P? (the web server's "anyone

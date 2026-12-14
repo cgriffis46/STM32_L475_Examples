@@ -174,8 +174,9 @@ void logChipStats(const char *prefix) {
 	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts), static_cast<unsigned long>(s.staleResets),
 	           static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
 	           static_cast<unsigned long>(g_bus->esReadyRises()), static_cast<unsigned long>(g_bus->aborts()));
-	log_printf("%sP? sent %lu, %lu after an Accepted", prefix, static_cast<unsigned long>(s.peerPolls),
-	           static_cast<unsigned long>(s.peerOnAccept));
+	log_printf("%sP? sent %lu, %lu after an Accepted; Accepted in MR %lu, ahead %lu", prefix,
+	           static_cast<unsigned long>(s.peerPolls), static_cast<unsigned long>(s.peerOnAccept),
+	           static_cast<unsigned long>(s.acceptsInMr), static_cast<unsigned long>(s.acceptsAhead));
 }
 
 // What to look at when the module didn't start.
@@ -313,8 +314,38 @@ void wifi_socket_tap_arm(unsigned lines) {
 
 namespace {
 
+// Each "Accepted" message (up to its next '[' or line end) in the log with the
+// command whose answer carried it: to learn whether this module puts them in
+// MR's answer or ahead of others (P?'s, CS's). Only MR's body and the
+// messages the driver took off another answer's front (Answer::msg) are
+// looked at: never another command's body (C?'s holds the passphrase).
+unsigned g_acceptLines = 0;
+
+void logAccepts(const char* how, const eswifi::Answer& a, const char* p, size_t n) {
+	const char* end = p + n;
+	while (p < end && g_acceptLines < WIFI_ACCEPT_LOG_LINES) {
+		const char* hit = nullptr;
+		for (const char* q = p; q + 8 <= end; ++q)
+			if (memcmp(q, "Accepted", 8) == 0) { hit = q; break; }
+		if (hit == nullptr) return;
+		const char* e = hit + 8;
+		while (e < end && *e != '[' && *e != '\r' && *e != '\n') ++e;
+		char cmd[14], text[48];
+		keepPrintable(cmd, sizeof cmd, a.cmd, a.cmdLen);
+		keepPrintable(text, sizeof text, hit, static_cast<size_t>(e - hit));
+		++g_acceptLines;
+		log_printf("[wifi] %s %s: %s%s", how, cmd, text,
+		           g_acceptLines == WIFI_ACCEPT_LOG_LINES ? " (the last one logged)" : "");
+		p = e;
+	}
+}
+
 void wifiAnswerTap(void*, const eswifi::Answer& a) {
 	rememberCmd(a);
+	if (WIFI_ACCEPT_LOG_LINES > 0) {
+		if (a.cmdLen == 2 && a.cmd[0] == 'M' && a.cmd[1] == 'R') logAccepts("in", a, a.body, a.bodyLen);
+		logAccepts("ahead of", a, a.msg, a.msgLen);
+	}
 	if (a.scan) {
 		if (!g_tapInScan) { g_tapInScan = true; g_tapScanLines = 0; }
 		const char* tag = a.result == 0 ? "scan OK" : a.result == 1 ? "scan ERROR" : "scan";
@@ -468,6 +499,7 @@ void wifiStart() {
 	// longer (es_wifi_conf_template.h: ES_WIFI_TIMEOUT 0xFFFF ms).
 	param.cmdTimeoutMs = WIFI_CMD_TIMEOUT_MS;
 	param.slowAnswerMs = 1000;           // logged as "[wifi] slow: ..."
+	param.peerBackstopMs = WIFI_PEER_BACKSTOP_MS;   // config.h: no "Accepted" came before a P? on the board
 #if WIFI_AP_A0
 	param.apStart = eswifi::Param::ApStart::A0;   // the module's own setup page
 	param.apStartTimeoutMs = WIFI_AP_A0_TIMEOUT_MS;
