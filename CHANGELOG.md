@@ -6,6 +6,17 @@
 
 #### Fixed
 
+- The ISM43362 hung now and then on a P? (the web server's "anyone
+  connected?" poll), every 250 ms while the server listened: every hang in
+  the board's reset logs outside the access point (16, 2026-12-08 to 12-14)
+  was a P? left unanswered, never an MR or an R0. The driver now reads MR
+  every 250 ms and sends P? only after the module says "[TCP SVR] Accepted",
+  or 2 s after the last one: about a sixth as many. The stats show the new
+  counts ("[stats] wifi: P? sent N, M after an Accepted"). Synced from
+  Claude-iTransport 427bcc9 (which also brings itransport's Linux RTOS layer,
+  not built here). Checked: builds for the board with no new warnings. Not run
+  on the board.
+
 - The web server stayed down after the Wi-Fi module refused every server
   start with "[TCP  RC] Already Connected" (seen on the board 2026-12-14 after
   a rejoin without a reset, up 27.7 h). The ISM43362 driver now resets the

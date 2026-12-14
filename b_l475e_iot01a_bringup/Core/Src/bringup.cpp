@@ -174,6 +174,8 @@ void logChipStats(const char *prefix) {
 	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts), static_cast<unsigned long>(s.staleResets),
 	           static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
 	           static_cast<unsigned long>(g_bus->esReadyRises()), static_cast<unsigned long>(g_bus->aborts()));
+	log_printf("%sP? sent %lu, %lu after an Accepted", prefix, static_cast<unsigned long>(s.peerPolls),
+	           static_cast<unsigned long>(s.peerOnAccept));
 }
 
 // What to look at when the module didn't start.
