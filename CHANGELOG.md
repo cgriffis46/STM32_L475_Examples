@@ -16,6 +16,11 @@
 
 #### Fixed
 
+- Synced Claude-iTransport 1ba83a7: after a server start refused "Already
+  Connected" the ISM43362 driver sends P0 again before the next command (in
+  Inventek's firmware every P5/P6 acts on the socket P0 last selected, and
+  that answer means the selected socket is in use). Checked: builds for the
+  board (same sizes as below). Not run on the board.
 - Synced Claude-iTransport 7ba1a64: the ISM43362 driver now resets the module
   when 6 server starts are refused "Already Connected" within 30 s, whatever
   started between them (the board, under four web clients, went minutes of
