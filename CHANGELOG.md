@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### 2026-12-15
+
+#### Changed
+
+- The P? fallback is back at 2 s (`WIFI_PEER_BACKSTOP_MS` 2000, config.h;
+  it was 500 ms since 2026-12-14). The board ran 21.4 h on the 2 s fallback
+  (38,350 P?s) with no module hang, longer than the 250 ms poll's longest run
+  (about 20 h). Since the module never says "Accepted" before a P?, 500 ms
+  would send about four times the P?s when idle, the command it hung on. The
+  "Accepted" log lines stay, to find where the module puts them. Checked:
+  builds for the board. Not run on the board.
+
 ### 2026-12-14
 
 #### Changed

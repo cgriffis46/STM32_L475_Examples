@@ -64,11 +64,12 @@
 /* While the web server listens, the driver sends P? only after the module says
  * "Accepted", or this long after the last P? (the driver's default is 2000).
  * On the board (2026-12-14) no "Accepted" ever came before a P?, so every
- * accept waited for this: a page updated every 2 s. 500: within about half a
- * second, about half the P?s of the old every-250-ms poll (P? is the command
- * the module hung on). 0: the old poll. */
+ * accept waits for this: a page updates every 2 s. 2000: the board ran 21.4 h
+ * with it (2026-12-15) and no module hang, past the old every-250-ms poll's
+ * longest run (about 20 h; P? is the command the module hung on). 500 would
+ * send four times the P?s when idle. 0: the old poll. */
 #ifndef WIFI_PEER_BACKSTOP_MS
-#define WIFI_PEER_BACKSTOP_MS 500
+#define WIFI_PEER_BACKSTOP_MS 2000
 #endif
 /* The module's "Accepted" messages in the log with the command they came on
  * (MR, or ahead of another answer): the first this many. 0: none. */
