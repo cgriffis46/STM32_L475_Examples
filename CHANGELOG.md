@@ -16,6 +16,10 @@
 
 #### Fixed
 
+- Synced Claude-iTransport a283772: the ISM43362's servers are set up as
+  Inventek's multi-accept recipe, P8=6 (was 1) and PK=1,3000 (keep-alive)
+  before P5=11. Checked: builds for the board (231.9 KB text, 75.1 KB of
+  SRAM1). Not run on the board.
 - Synced Claude-iTransport 1ba83a7: after a server start refused "Already
   Connected" the ISM43362 driver sends P0 again before the next command (in
   Inventek's firmware every P5/P6 acts on the socket P0 last selected, and
