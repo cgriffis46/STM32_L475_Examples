@@ -34,5 +34,8 @@ void wifisetup_provisioned(void *ctx, const char *ssid, const char *pass, uint8_
 /* The module's socket answers (P..., and P?/MR when they change) to the log
  * again, the next `lines` of them (bringup.cpp). */
 void wifi_socket_tap_arm(unsigned lines);
+/* The console's `wifi trace [n]`: the next n socket answers logged (and, with
+ * the data log, kept in the reset log's file); 0 stops it. */
+void wifi_trace(unsigned lines);
 
 #endif

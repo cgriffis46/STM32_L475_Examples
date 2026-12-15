@@ -4,6 +4,25 @@
 
 ### 2026-12-15
 
+#### Added
+
+- `wifi trace [n]` at the console (admin): the next n answers to the
+  ISM43362's socket commands (P0..P8; P? and MR when they change; 200 by
+  default, 0 stops it) in the log, and with the data log also in the reset
+  log's file (`/log/wifiNNNN.txt`, reports headed "trace, up N s:", up to
+  1 KB each, ended when full, after 10 s or when the trace ends; a reset's
+  report replaces a trace's not yet ended). The stats line shows the trace's
+  progress and the starts refused "Already Connected".
+
+#### Fixed
+
+- Synced Claude-iTransport 7ba1a64: the ISM43362 driver now resets the module
+  when 6 server starts are refused "Already Connected" within 30 s, whatever
+  started between them (the board, under four web clients, went minutes of
+  such refusals with no reset). Checked: builds for the board (226 KB of
+  flash, 75.1 KB of SRAM1, SRAM2 full; no new warnings), BringupWeb_test
+  passes. Not run on the board.
+
 #### Changed
 
 - The P? fallback is back at 2 s (`WIFI_PEER_BACKSTOP_MS` 2000, config.h;

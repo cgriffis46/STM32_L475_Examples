@@ -167,6 +167,8 @@ bool waitFor(const char *what, uint32_t ms, F done) {
 	return true;
 }
 
+void logTrace(const char *prefix);
+
 void logChipStats(const char *prefix) {
 	const eswifi::Stats s = g_chip->stats();
 	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu for refused servers), %lu relistens, %lu cleanups, READY rose %lu times, %lu transfers aborted",
@@ -174,9 +176,11 @@ void logChipStats(const char *prefix) {
 	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts), static_cast<unsigned long>(s.staleResets),
 	           static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
 	           static_cast<unsigned long>(g_bus->esReadyRises()), static_cast<unsigned long>(g_bus->aborts()));
-	log_printf("%sP? sent %lu, %lu after an Accepted; Accepted in MR %lu, ahead %lu", prefix,
-	           static_cast<unsigned long>(s.peerPolls), static_cast<unsigned long>(s.peerOnAccept),
-	           static_cast<unsigned long>(s.acceptsInMr), static_cast<unsigned long>(s.acceptsAhead));
+	log_printf("%sP? sent %lu, %lu after an Accepted; Accepted in MR %lu, ahead %lu; %lu starts refused \"Already Connected\"",
+	           prefix, static_cast<unsigned long>(s.peerPolls), static_cast<unsigned long>(s.peerOnAccept),
+	           static_cast<unsigned long>(s.acceptsInMr), static_cast<unsigned long>(s.acceptsAhead),
+	           static_cast<unsigned long>(s.alreadyRefused));
+	logTrace(prefix);
 }
 
 // What to look at when the module didn't start.
@@ -207,6 +211,8 @@ volatile unsigned g_tapSockLines = 0;
 char g_tapLastPeer[kTapLast];
 char g_tapLastMsg[kTapLast];
 
+void traceKeep(const char* text);
+
 void tapText(const char* tag, const char* cmd, unsigned cmdLen, const char* p, unsigned n) {
 	char line[84];
 	unsigned k = 0;
@@ -234,14 +240,23 @@ void tapText(const char* tag, const char* cmd, unsigned cmdLen, const char* p, u
 		// console's 32-line log long before 100 repeats.
 		if (++repeats == 100) {
 			log_printf("[wifi] (100 more) %s", now);
+			char more[140];
+			snprintf(more, sizeof more, "(100 more) %s", now);
+			traceKeep(more);
 			repeats = 0;
 		}
 		return;
 	}
-	if (repeats > 0) log_printf("[wifi] (%u more) %s", repeats, last);
+	if (repeats > 0) {
+		log_printf("[wifi] (%u more) %s", repeats, last);
+		char more[140];
+		snprintf(more, sizeof more, "(%u more) %s", repeats, last);
+		traceKeep(more);
+	}
 	repeats = 0;
 	memcpy(last, now, sizeof last);
 	log_printf("[wifi] %s", now);
+	traceKeep(now);
 }
 
 // The last commands answered, printed with each reset: the board's module
@@ -283,6 +298,62 @@ void rememberCmd(const eswifi::Answer& a) {
 ResetLog *g_resetLog = nullptr;
 #endif
 
+// The console's `wifi trace [n]` (wifi_socket_tap_arm()): while the socket
+// commands' answers are logged, every tap line (those answers, ERRORs, the
+// repeat counts) also goes to the reset log's file in reports of up to 1 KB,
+// each headed "trace, up N s:" and ended when full, after 10 s, or when the
+// trace ends; the console keeps only 32 lines. A reset's report replaces a
+// trace's not yet ended. Wi-Fi thread only (the tap's).
+volatile bool g_traceOn = false;
+#if BRINGUP_LOG
+uint32_t g_traceStart = 0;
+size_t g_traceBytes = 0;
+const size_t kTraceChunk = ResetLog::kReportBytes - 140;
+const uint32_t kTraceFlushMs = 10000;
+
+void traceEnd() {
+	if (g_resetLog != nullptr && g_resetLog->building()) g_resetLog->end();
+}
+#endif
+
+void traceKeep(const char* text) {
+#if BRINGUP_LOG
+	if (!g_traceOn || g_resetLog == nullptr) return;
+	const uint32_t now = osKernelGetTickCount();
+	if (!g_resetLog->building()) {
+		g_resetLog->begin();   // dropped (and counted) while the last waits for the flash
+		if (!g_resetLog->building()) return;
+		g_traceStart = now;
+		g_traceBytes = 0;
+		char head[48];
+		snprintf(head, sizeof head, "trace, up %lu.%03lu s:", static_cast<unsigned long>(now / 1000),
+		         static_cast<unsigned long>(now % 1000));
+		g_resetLog->line(head);
+	}
+	char line[160];
+	snprintf(line, sizeof line, "  %lu.%03lu %s", static_cast<unsigned long>(now / 1000),
+	         static_cast<unsigned long>(now % 1000), text);
+	g_resetLog->line(line);
+	g_traceBytes += strlen(line) + 2;
+	if (g_traceBytes >= kTraceChunk) traceEnd();
+#else
+	(void)text;
+#endif
+}
+
+void logTrace(const char *prefix) {
+	if (g_traceOn) log_printf("%strace: %u of %u socket answers", prefix, g_tapSockLines, g_tapSockLimit);
+}
+
+// Each answer: a trace's report ended when the trace has, or after 10 s.
+void traceCheck() {
+	if (g_traceOn && g_tapSockLines >= g_tapSockLimit) g_traceOn = false;
+#if BRINGUP_LOG
+	if (g_resetLog == nullptr || !g_resetLog->building()) return;
+	if (!g_traceOn || osKernelGetTickCount() - g_traceStart >= kTraceFlushMs) traceEnd();
+#endif
+}
+
 // A report line: to the console's log and, with the data log, to the file.
 void reportLine(const char* text) {
 	log_printf("[wifi] %s", text);
@@ -310,6 +381,13 @@ void wifi_socket_tap_arm(unsigned lines) {
 	g_tapLastMsg[0] = 0;
 	g_tapSockLines = 0;
 	g_tapSockLimit = lines;
+}
+
+void wifi_trace(unsigned lines) {
+	wifi_socket_tap_arm(lines);
+	g_traceOn = lines > 0;
+	log_printf("[wifi] trace: %s%u socket answers%s", lines ? "the next " : "off (", lines,
+	           lines ? (BRINGUP_LOG ? ", also to the reset log's file" : "") : ")");
 }
 
 namespace {
@@ -342,6 +420,7 @@ void logAccepts(const char* how, const eswifi::Answer& a, const char* p, size_t 
 
 void wifiAnswerTap(void*, const eswifi::Answer& a) {
 	rememberCmd(a);
+	traceCheck();
 	if (WIFI_ACCEPT_LOG_LINES > 0) {
 		if (a.cmdLen == 2 && a.cmd[0] == 'M' && a.cmd[1] == 'R') logAccepts("in", a, a.body, a.bodyLen);
 		logAccepts("ahead of", a, a.msg, a.msgLen);
@@ -433,6 +512,8 @@ void wifiFaultTap(void*, const eswifi::Fault& f) {
 	}
 #if BRINGUP_LOG
 	if (g_resetLog != nullptr) {
+		// A trace's report under way gives way to the reset's (its last
+		// commands are in the reset's "before:" lines).
 		g_resetLog->begin();
 		char when[48];
 		const uint32_t up = osKernelGetTickCount();
