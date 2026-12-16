@@ -6,6 +6,11 @@
 
 #### Fixed
 
+- Synced Claude-iTransport 396dd94: an "Accepted" message naming the
+  client's port (as the board's module now gives it, "Accepted
+  192.168.1.216:61127") sends the P? at once; before, none of 76
+  announcements did and every accept waited for the 2 s fallback. Checked:
+  builds (232.1 KB text, 75.7 KB of SRAM1). Not run on the board.
 - The bring-up's "wifi" thread overflowed its 1 KB stack on the board
   (`*** PANIC: stack overflow in task 'wifi'`, the 1215c image): the trace
   added on 2026-12-15 gave the answer tap's `tapText()` 408 bytes of frame
