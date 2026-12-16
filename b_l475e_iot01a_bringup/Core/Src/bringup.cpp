@@ -591,6 +591,8 @@ void wifiStart() {
 	param.cmdTimeoutMs = WIFI_CMD_TIMEOUT_MS;
 	param.slowAnswerMs = 1000;           // logged as "[wifi] slow: ..."
 	param.peerBackstopMs = WIFI_PEER_BACKSTOP_MS;   // config.h: no "Accepted" came before a P? on the board
+	param.backlog = WIFI_SERVER_BACKLOG;              // config.h: 1 and no PK, as 1214d
+	param.keepAliveMs = WIFI_SERVER_KEEPALIVE_MS;
 #if WIFI_AP_A0
 	param.apStart = eswifi::Param::ApStart::A0;   // the module's own setup page
 	param.apStartTimeoutMs = WIFI_AP_A0_TIMEOUT_MS;

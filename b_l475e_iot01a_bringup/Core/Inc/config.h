@@ -71,6 +71,19 @@
 #ifndef WIFI_PEER_BACKSTOP_MS
 #define WIFI_PEER_BACKSTOP_MS 2000
 #endif
+/* The web server's set-up on the module: P8 (backlog, 0..6) and PK (TCP
+ * keep-alive in ms, 0: no PK sent). 1215c used Inventek's multi-accept recipe
+ * (6 and 3000): the module then announced each connection ("Accepted"), but
+ * under load (2026-12-16) its accept loop stopped after "[TCP SVR] Error
+ * getting IP address of connected TCP client" and took nothing more until a
+ * module reset, P? still saying the server ran; and CR took 1.5 s. 1214d's
+ * 1 and no PK recovered after the load. */
+#ifndef WIFI_SERVER_BACKLOG
+#define WIFI_SERVER_BACKLOG 1
+#endif
+#ifndef WIFI_SERVER_KEEPALIVE_MS
+#define WIFI_SERVER_KEEPALIVE_MS 0
+#endif
 /* The module's "Accepted" messages in the log with the command they came on
  * (MR, or ahead of another answer): the first this many. 0: none. */
 #ifndef WIFI_ACCEPT_LOG_LINES

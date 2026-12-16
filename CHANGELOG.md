@@ -4,6 +4,18 @@
 
 ### 2026-12-16
 
+#### Changed
+
+- The web server's set-up on the ISM43362 is back to 1214d's: P8=1 and no
+  PK (`WIFI_SERVER_BACKLOG`, `WIFI_SERVER_KEEPALIVE_MS` in config.h; 1215c
+  sent Inventek's P8=6 and PK=1,3000). With those the module announced every
+  connection, but under load (2026-12-16, 4 web_load clients, a phone and a
+  browser) its server stopped taking connections after "[TCP SVR] Error
+  getting IP address of connected TCP client" and stayed so until a module
+  reset (P? still said the server ran; a rejoin, which sets it up the same
+  way, didn't help); 1214d's set-up recovered once the load stopped. Checked:
+  builds (232.1 KB text, 75.7 KB of SRAM1). Not run on the board.
+
 #### Fixed
 
 - Synced Claude-iTransport 396dd94: an "Accepted" message naming the
