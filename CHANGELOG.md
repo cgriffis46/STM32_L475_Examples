@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### 2026-12-16
+
+#### Fixed
+
+- The bring-up's "wifi" thread overflowed its 1 KB stack on the board
+  (`*** PANIC: stack overflow in task 'wifi'`, the 1215c image): the trace
+  added on 2026-12-15 gave the answer tap's `tapText()` 408 bytes of frame
+  (two 140 byte buffers) and `traceKeep()` 192, on top of the driver's
+  `finish()` (248) and newlib's snprintf, and every ERROR answer goes through
+  `tapText()` with or without a trace. Their buffers are static now (the
+  "wifi" thread is their only caller): 56 and 32 bytes by `-fstack-usage`.
+  The thread gets 1.5 KB (from the FreeRTOS heap), and the stats line shows
+  how much of it was never used. Checked: builds (232.0 KB text, 75.7 KB of
+  SRAM1), frame sizes by `-fstack-usage`. Not run on the board.
+
 ### 2026-12-15
 
 #### Added

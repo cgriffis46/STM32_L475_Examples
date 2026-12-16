@@ -143,12 +143,20 @@ void netThread(void *arg) {
 	static_cast<xNetInterface *>(arg)->run();
 }
 
+// The driver and its taps (the answer and fault taps, the trace) run on it.
+// -fstack-usage, 2026-12-16: xNetInterface::run 8, service 72, poll 16,
+// runCommand 64, finish 248, wifiAnswerTap 96, tapText 56, traceKeep 32
+// (wifiFaultTap 272 on the fault path),
+// then newlib's snprintf and an interrupt's frame (104 B with the FPU's
+// registers). 1 KB overflowed when tapText had 408 and traceKeep 192 (1215c).
+osThreadId_t g_netThread = nullptr;
+
 void startNetThread(xNetInterface &net) {
 	osThreadAttr_t a = {};
 	a.name = "wifi";
-	a.stack_size = 1024;
+	a.stack_size = 1536;
 	a.priority = osPriorityAboveNormal;   // above the threads it serves
-	osThreadNew(netThread, &net, &a);
+	g_netThread = osThreadNew(netThread, &net, &a);
 }
 
 // Waits for an interface event, saying so every few seconds.
@@ -213,8 +221,11 @@ char g_tapLastMsg[kTapLast];
 
 void traceKeep(const char* text);
 
+// The buffers are static: the "wifi" thread (1.5 KB of stack) is the only
+// caller, from inside the driver's answer, and 1215a's two 140 byte locals
+// here overflowed its 1 KB (2026-12-16, a PANIC on the board).
 void tapText(const char* tag, const char* cmd, unsigned cmdLen, const char* p, unsigned n) {
-	char line[84];
+	static char line[84];
 	unsigned k = 0;
 	for (unsigned i = 0; i < n && k + 4 < sizeof line; ++i) {
 		const unsigned char c = static_cast<unsigned char>(p[i]);
@@ -233,14 +244,14 @@ void tapText(const char* tag, const char* cmd, unsigned cmdLen, const char* p, u
 	// not logged, so it can't push out what came before it.
 	static char last[128];
 	static unsigned repeats = 0;
-	char now[128];
+	static char now[128];
+	static char more[140];
 	snprintf(now, sizeof now, "%s %.*s: %s%s", tag, static_cast<int>(cmdLen), cmd, line, k + 4 >= sizeof line ? "..." : "");
 	if (strcmp(now, last) == 0) {
 		// The summary repeats the line: the first one scrolls out of the
 		// console's 32-line log long before 100 repeats.
 		if (++repeats == 100) {
 			log_printf("[wifi] (100 more) %s", now);
-			char more[140];
 			snprintf(more, sizeof more, "(100 more) %s", now);
 			traceKeep(more);
 			repeats = 0;
@@ -249,7 +260,6 @@ void tapText(const char* tag, const char* cmd, unsigned cmdLen, const char* p, u
 	}
 	if (repeats > 0) {
 		log_printf("[wifi] (%u more) %s", repeats, last);
-		char more[140];
 		snprintf(more, sizeof more, "(%u more) %s", repeats, last);
 		traceKeep(more);
 	}
@@ -325,12 +335,12 @@ void traceKeep(const char* text) {
 		if (!g_resetLog->building()) return;
 		g_traceStart = now;
 		g_traceBytes = 0;
-		char head[48];
+		static char head[48];   // static: the "wifi" thread's stack is small
 		snprintf(head, sizeof head, "trace, up %lu.%03lu s:", static_cast<unsigned long>(now / 1000),
 		         static_cast<unsigned long>(now % 1000));
 		g_resetLog->line(head);
 	}
-	char line[160];
+	static char line[160];
 	snprintf(line, sizeof line, "  %lu.%03lu %s", static_cast<unsigned long>(now / 1000),
 	         static_cast<unsigned long>(now % 1000), text);
 	g_resetLog->line(line);
@@ -754,6 +764,9 @@ void statsLine(uint32_t upMs) {
 	           static_cast<unsigned long>(upMs / 1000), static_cast<unsigned>(xPortGetFreeHeapSize()),
 	           static_cast<unsigned>(xPortGetMinimumEverFreeHeapSize()),
 	           static_cast<unsigned long>(osThreadGetStackSpace(osThreadGetId())));
+	if (g_netThread != nullptr)
+		log_printf("[stats] wifi thread: %lu of 1536 B of stack never used",
+		           static_cast<unsigned long>(osThreadGetStackSpace(g_netThread)));
 	flash_stats();
 	clock_stats();
 	sensors_stats();
