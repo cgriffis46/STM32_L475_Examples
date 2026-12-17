@@ -19,7 +19,7 @@
   sequence's timing and BOOT0 at release), both builds with no warnings, the
   vector table's USART1/USART3/SysTick entries. Not run on the board; the
   bootloader's framing, ports and addresses are general knowledge of ST's
-  AN2606, not read here.
+  AN2606, not read here. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 
 ### 2026-12-16
 
@@ -33,7 +33,7 @@
   getting IP address of connected TCP client" and stayed so until a module
   reset (P? still said the server ran; a rejoin, which sets it up the same
   way, didn't help); 1214d's set-up recovered once the load stopped. Checked:
-  builds (232.1 KB text, 75.7 KB of SRAM1). Not run on the board.
+  builds (232.1 KB text, 75.7 KB of SRAM1). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 
 #### Fixed
 
@@ -41,7 +41,7 @@
   client's port (as the board's module now gives it, "Accepted
   192.168.1.216:61127") sends the P? at once; before, none of 76
   announcements did and every accept waited for the 2 s fallback. Checked:
-  builds (232.1 KB text, 75.7 KB of SRAM1). Not run on the board.
+  builds (232.1 KB text, 75.7 KB of SRAM1). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 - The bring-up's "wifi" thread overflowed its 1 KB stack on the board
   (`*** PANIC: stack overflow in task 'wifi'`, the 1215c image): the trace
   added on 2026-12-15 gave the answer tap's `tapText()` 408 bytes of frame
@@ -51,7 +51,7 @@
   "wifi" thread is their only caller): 56 and 32 bytes by `-fstack-usage`.
   The thread gets 1.5 KB (from the FreeRTOS heap), and the stats line shows
   how much of it was never used. Checked: builds (232.0 KB text, 75.7 KB of
-  SRAM1), frame sizes by `-fstack-usage`. Not run on the board.
+  SRAM1), frame sizes by `-fstack-usage`. Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 
 ### 2026-12-15
 
@@ -63,25 +63,25 @@
   log's file (`/log/wifiNNNN.txt`, reports headed "trace, up N s:", up to
   1 KB each, ended when full, after 10 s or when the trace ends; a reset's
   report replaces a trace's not yet ended). The stats line shows the trace's
-  progress and the starts refused "Already Connected".
+  progress and the starts refused "Already Connected". ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 
 #### Fixed
 
 - Synced Claude-iTransport a283772: the ISM43362's servers are set up as
   Inventek's multi-accept recipe, P8=6 (was 1) and PK=1,3000 (keep-alive)
   before P5=11. Checked: builds for the board (231.9 KB text, 75.1 KB of
-  SRAM1). Not run on the board.
+  SRAM1). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 - Synced Claude-iTransport 1ba83a7: after a server start refused "Already
   Connected" the ISM43362 driver sends P0 again before the next command (in
   Inventek's firmware every P5/P6 acts on the socket P0 last selected, and
   that answer means the selected socket is in use). Checked: builds for the
-  board (same sizes as below). Not run on the board.
+  board (same sizes as below). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 - Synced Claude-iTransport 7ba1a64: the ISM43362 driver now resets the module
   when 6 server starts are refused "Already Connected" within 30 s, whatever
   started between them (the board, under four web clients, went minutes of
   such refusals with no reset). Checked: builds for the board (226 KB of
   flash, 75.1 KB of SRAM1, SRAM2 full; no new warnings), BringupWeb_test
-  passes. Not run on the board.
+  passes. Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 
 #### Changed
 
@@ -91,7 +91,7 @@
   (about 20 h). Since the module never says "Accepted" before a P?, 500 ms
   would send about four times the P?s when idle, the command it hung on. The
   "Accepted" log lines stay, to find where the module puts them. Checked:
-  builds for the board. Not run on the board.
+  builds for the board. Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 
 ### 2026-12-14
 
@@ -107,7 +107,7 @@
   ahead M"), to find where this module puts them. Only MR's answer and
   messages ahead of other answers are looked at, never C?'s. Synced from
   Claude-iTransport 36a90a0. Checked: builds for the board with no new
-  warnings (230.8 KB flash, SRAM1 75.1 KB). Not run on the board.
+  warnings (230.8 KB flash, SRAM1 75.1 KB). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 
 #### Fixed
 
@@ -120,7 +120,7 @@
   counts ("[stats] wifi: P? sent N, M after an Accepted"). Synced from
   Claude-iTransport 427bcc9 (which also brings itransport's Linux RTOS layer,
   not built here). Checked: builds for the board with no new warnings. Not run
-  on the board.
+  on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 
 - The web server stayed down after the Wi-Fi module refused every server
   start with "[TCP  RC] Already Connected" (seen on the board 2026-12-14 after
@@ -129,7 +129,7 @@
   ("resets (N for refused servers)") and the reset log records them. Synced
   from Claude-iTransport 1a9b860, which also brings iDisplay's `prog`
   commands: `xShellProg.cpp` is compiled now (`xShellAuth.cpp` names it).
-  Checked: builds for the board with no new warnings. Not run on the board.
+  Checked: builds for the board with no new warnings. Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
 
 ### 2026-12-09
 
