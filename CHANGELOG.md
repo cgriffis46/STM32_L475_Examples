@@ -4,6 +4,25 @@
 
 ### 2026-12-17
 
+#### Fixed
+
+- Synced Claude-iTransport fb1b570: a `wifi join` of the network the module
+  is already on sends nothing and answers at once; another network is joined
+  after a module reset instead of CD. On the board (1216c, 2026-12-17) a
+  `wifi join` of the joined network went CD and C0, and the web server's
+  starts were then refused "Already Connected" until the refusal window
+  reset the module. The stats line counts both (`joins kept`, `joins by a
+  reset`). Checked: builds (232.6 KB, 75.7 KB of SRAM1). Not run on the
+  board.
+
+#### Changed
+
+- The "wifi" thread's stack is 2 KB and the bring-up thread's 4 KB
+  (`WIFI_THREAD_STACK`, `BRINGUP_THREAD_STACK` in config.h; were 1.5 and 3
+  KB). In the board's 34 h run of 1216c they left 496 and 440 bytes never
+  used. Both come from the FreeRTOS heap, whose lowest point was 40.2 KB:
+  1.5 KB less of it now. Checked: builds. Not run on the board.
+
 #### Added
 
 - `ism43362_backup`: bare metal (registers only, 2.2 KB), the board as a
