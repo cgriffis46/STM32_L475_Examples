@@ -8,6 +8,7 @@ Firmware for ST's B-L475E-IOT01A Discovery kit (STM32L475VG, Cortex-M4F,
 | --- | --- |
 | [`b_l475e_iot01a_bringup`](b_l475e_iot01a_bringup/README.md) | FreeRTOS: the ISM43362 Wi-Fi, the QSPI flash with LittleFS, the HTS221 and LPS22HB, a daily CSV data log, a web HMI with live values, logins and Wi-Fi set-up at a serial console, the RTC set from an HTTP Date header; optionally AWS IoT Core over mutual TLS. Also an STM32CubeIDE project. |
 | [`b_l475e_iot01a_st_trace`](b_l475e_iot01a_st_trace/README.md) | ST's own WiFi_HTTP_Server from the STM32CubeL4 package, unchanged, with every command to the Wi-Fi module and every answer traced on the serial port: a reference to compare the driver with. |
+| [`ism43362_backup`](ism43362_backup/README.md) | Bare metal: a passthrough from the ST-LINK's COM port to the Wi-Fi module's ROM bootloader, to read the module's firmware for a backup (read only). |
 | [`l475_davis_iss`](l475_davis_iss/README.md) | Bare metal: the board's SPIRIT1 as a Davis Vantage Pro2 ISS transmitter, heard by a Davis console, with the HTS221's temperature and humidity. |
 
 ## What you need
@@ -30,6 +31,7 @@ ST-LINK drive) and what its serial log says.
 ```
 b_l475e_iot01a_bringup/   the FreeRTOS bring-up
 b_l475e_iot01a_st_trace/  ST's WiFi_HTTP_Server, traced
+ism43362_backup/          the Wi-Fi module's bootloader passthrough (backup)
 l475_davis_iss/           the simulated Davis ISS
 lib/Claude-iTransport/    Claude-iTransport's modules, copied (see below)
 lib/littlefs/             LittleFS v2.9.3 (BSD-3-Clause), copied unchanged

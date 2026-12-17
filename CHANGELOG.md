@@ -2,6 +2,135 @@
 
 ## Unreleased
 
+### 2026-12-17
+
+#### Added
+
+- `ism43362_backup`: bare metal (registers only, 2.2 KB), the board as a
+  passthrough from the ST-LINK's COM port (USART1) to the Wi-Fi module's UART
+  (USART3, PD8/PD9), with the module reset into its ROM bootloader (BOOT0 on
+  PB12, reset on PE8; pins from UM2153 and ST's schematic), so stm32flash or
+  STM32CubeProgrammer can read the module's firmware for a backup. 115200 8E1
+  both sides (`HOST_8N1` for the PC's side), the bytes of the reset and its
+  settling dropped, LED2 for the state, B1 between bootloader and firmware.
+  Read only; the README lists the tool options never to use (removing read
+  protection erases the module). Checked: `relay_test` (1799 checks, ASan and
+  UBSan: the rings through every byte value and the 32-bit wrap, the reset
+  sequence's timing and BOOT0 at release), both builds with no warnings, the
+  vector table's USART1/USART3/SysTick entries. Not run on the board; the
+  bootloader's framing, ports and addresses are general knowledge of ST's
+  AN2606, not read here. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+
+### 2026-12-16
+
+#### Changed
+
+- The web server's set-up on the ISM43362 is back to 1214d's: P8=1 and no
+  PK (`WIFI_SERVER_BACKLOG`, `WIFI_SERVER_KEEPALIVE_MS` in config.h; 1215c
+  sent Inventek's P8=6 and PK=1,3000). With those the module announced every
+  connection, but under load (2026-12-16, 4 web_load clients, a phone and a
+  browser) its server stopped taking connections after "[TCP SVR] Error
+  getting IP address of connected TCP client" and stayed so until a module
+  reset (P? still said the server ran; a rejoin, which sets it up the same
+  way, didn't help); 1214d's set-up recovered once the load stopped. Checked:
+  builds (232.1 KB text, 75.7 KB of SRAM1). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+
+#### Fixed
+
+- Synced Claude-iTransport 396dd94: an "Accepted" message naming the
+  client's port (as the board's module now gives it, "Accepted
+  192.168.1.216:61127") sends the P? at once; before, none of 76
+  announcements did and every accept waited for the 2 s fallback. Checked:
+  builds (232.1 KB text, 75.7 KB of SRAM1). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+- The bring-up's "wifi" thread overflowed its 1 KB stack on the board
+  (`*** PANIC: stack overflow in task 'wifi'`, the 1215c image): the trace
+  added on 2026-12-15 gave the answer tap's `tapText()` 408 bytes of frame
+  (two 140 byte buffers) and `traceKeep()` 192, on top of the driver's
+  `finish()` (248) and newlib's snprintf, and every ERROR answer goes through
+  `tapText()` with or without a trace. Their buffers are static now (the
+  "wifi" thread is their only caller): 56 and 32 bytes by `-fstack-usage`.
+  The thread gets 1.5 KB (from the FreeRTOS heap), and the stats line shows
+  how much of it was never used. Checked: builds (232.0 KB text, 75.7 KB of
+  SRAM1), frame sizes by `-fstack-usage`. Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+
+### 2026-12-15
+
+#### Added
+
+- `wifi trace [n]` at the console (admin): the next n answers to the
+  ISM43362's socket commands (P0..P8; P? and MR when they change; 200 by
+  default, 0 stops it) in the log, and with the data log also in the reset
+  log's file (`/log/wifiNNNN.txt`, reports headed "trace, up N s:", up to
+  1 KB each, ended when full, after 10 s or when the trace ends; a reset's
+  report replaces a trace's not yet ended). The stats line shows the trace's
+  progress and the starts refused "Already Connected". ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+
+#### Fixed
+
+- Synced Claude-iTransport a283772: the ISM43362's servers are set up as
+  Inventek's multi-accept recipe, P8=6 (was 1) and PK=1,3000 (keep-alive)
+  before P5=11. Checked: builds for the board (231.9 KB text, 75.1 KB of
+  SRAM1). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+- Synced Claude-iTransport 1ba83a7: after a server start refused "Already
+  Connected" the ISM43362 driver sends P0 again before the next command (in
+  Inventek's firmware every P5/P6 acts on the socket P0 last selected, and
+  that answer means the selected socket is in use). Checked: builds for the
+  board (same sizes as below). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+- Synced Claude-iTransport 7ba1a64: the ISM43362 driver now resets the module
+  when 6 server starts are refused "Already Connected" within 30 s, whatever
+  started between them (the board, under four web clients, went minutes of
+  such refusals with no reset). Checked: builds for the board (226 KB of
+  flash, 75.1 KB of SRAM1, SRAM2 full; no new warnings), BringupWeb_test
+  passes. Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+
+#### Changed
+
+- The P? fallback is back at 2 s (`WIFI_PEER_BACKSTOP_MS` 2000, config.h;
+  it was 500 ms since 2026-12-14). The board ran 21.4 h on the 2 s fallback
+  (38,350 P?s) with no module hang, longer than the 250 ms poll's longest run
+  (about 20 h). Since the module never says "Accepted" before a P?, 500 ms
+  would send about four times the P?s when idle, the command it hung on. The
+  "Accepted" log lines stay, to find where the module puts them. Checked:
+  builds for the board. Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+
+### 2026-12-14
+
+#### Changed
+
+- Web page updates on the bring-up took up to 2 s (4 s with two browsers):
+  the module never said "Accepted" before a P? (stats "0 after an Accepted"),
+  so every connection waited for the driver's 2 s fallback P?. The fallback is
+  500 ms now (`WIFI_PEER_BACKSTOP_MS`, config.h; about half the P?s of the old
+  250 ms poll). The first 40 "Accepted" messages go to the log with the
+  command they came on (`[wifi] in MR: ...` or `[wifi] ahead of P?: ...`;
+  `WIFI_ACCEPT_LOG_LINES`), and the stats line counts them ("Accepted in MR N,
+  ahead M"), to find where this module puts them. Only MR's answer and
+  messages ahead of other answers are looked at, never C?'s. Synced from
+  Claude-iTransport 36a90a0. Checked: builds for the board with no new
+  warnings (230.8 KB flash, SRAM1 75.1 KB). Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+
+#### Fixed
+
+- The ISM43362 hung now and then on a P? (the web server's "anyone
+  connected?" poll), every 250 ms while the server listened: every hang in
+  the board's reset logs outside the access point (16, 2026-12-08 to 12-14)
+  was a P? left unanswered, never an MR or an R0. The driver now reads MR
+  every 250 ms and sends P? only after the module says "[TCP SVR] Accepted",
+  or 2 s after the last one: about a sixth as many. The stats show the new
+  counts ("[stats] wifi: P? sent N, M after an Accepted"). Synced from
+  Claude-iTransport 427bcc9 (which also brings itransport's Linux RTOS layer,
+  not built here). Checked: builds for the board with no new warnings. Not run
+  on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+
+- The web server stayed down after the Wi-Fi module refused every server
+  start with "[TCP  RC] Already Connected" (seen on the board 2026-12-14 after
+  a rejoin without a reset, up 27.7 h). The ISM43362 driver now resets the
+  module after two such refusals in a row; the stats line counts those resets
+  ("resets (N for refused servers)") and the reset log records them. Synced
+  from Claude-iTransport 1a9b860, which also brings iDisplay's `prog`
+  commands: `xShellProg.cpp` is compiled now (`xShellAuth.cpp` names it).
+  Checked: builds for the board with no new warnings. Not run on the board. ([#2](https://github.com/cgriffis46/STM32_L475_Examples/pull/2))
+
 ### 2026-12-09
 
 #### Fixed

@@ -61,6 +61,34 @@
 #ifndef WIFI_CMD_TIMEOUT_MS
 #define WIFI_CMD_TIMEOUT_MS 3000
 #endif
+/* While the web server listens, the driver sends P? only after the module says
+ * "Accepted", or this long after the last P? (the driver's default is 2000).
+ * On the board (2026-12-14) no "Accepted" ever came before a P?, so every
+ * accept waits for this: a page updates every 2 s. 2000: the board ran 21.4 h
+ * with it (2026-12-15) and no module hang, past the old every-250-ms poll's
+ * longest run (about 20 h; P? is the command the module hung on). 500 would
+ * send four times the P?s when idle. 0: the old poll. */
+#ifndef WIFI_PEER_BACKSTOP_MS
+#define WIFI_PEER_BACKSTOP_MS 2000
+#endif
+/* The web server's set-up on the module: P8 (backlog, 0..6) and PK (TCP
+ * keep-alive in ms, 0: no PK sent). 1215c used Inventek's multi-accept recipe
+ * (6 and 3000): the module then announced each connection ("Accepted"), but
+ * under load (2026-12-16) its accept loop stopped after "[TCP SVR] Error
+ * getting IP address of connected TCP client" and took nothing more until a
+ * module reset, P? still saying the server ran; and CR took 1.5 s. 1214d's
+ * 1 and no PK recovered after the load. */
+#ifndef WIFI_SERVER_BACKLOG
+#define WIFI_SERVER_BACKLOG 1
+#endif
+#ifndef WIFI_SERVER_KEEPALIVE_MS
+#define WIFI_SERVER_KEEPALIVE_MS 0
+#endif
+/* The module's "Accepted" messages in the log with the command they came on
+ * (MR, or ahead of another answer): the first this many. 0: none. */
+#ifndef WIFI_ACCEPT_LOG_LINES
+#define WIFI_ACCEPT_LOG_LINES 40
+#endif
 /* 1: the module's answers to the socket commands (P0..P8, and P? and MR
  * when they change) in the log, the first 60 of them; for chasing the
  * module's socket behaviour. Off since the web server works on the board. */

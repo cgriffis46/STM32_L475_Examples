@@ -153,6 +153,10 @@ public:
 		if (thread_ != nullptr) osThreadFlagsSet(thread_, kButton);
 	}
 
+	bool trace(unsigned lines) override {
+		wifi_trace(lines);
+		return true;
+	}
 	void status(idisplay::xWifiStatus &out) override {
 		out = idisplay::xWifiStatus();
 		osMutexAcquire(mu_, osWaitForever);

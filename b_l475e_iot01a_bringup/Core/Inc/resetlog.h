@@ -43,6 +43,8 @@ public:
 	void begin();
 	void line(const char *text);
 	void end();
+	/* Between a begin() that took and its end() (the Wi-Fi thread's). */
+	bool building() const { return building_; }
 
 	/* The bring-up thread's side: writes a waiting report. Busy (a download
 	 * of the file): tried again next poll. true: one was written now. */
