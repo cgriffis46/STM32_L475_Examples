@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### 2026-12-17
+
+#### Added
+
+- `ism43362_backup`: bare metal (registers only, 2.2 KB), the board as a
+  passthrough from the ST-LINK's COM port (USART1) to the Wi-Fi module's UART
+  (USART3, PD8/PD9), with the module reset into its ROM bootloader (BOOT0 on
+  PB12, reset on PE8; pins from UM2153 and ST's schematic), so stm32flash or
+  STM32CubeProgrammer can read the module's firmware for a backup. 115200 8E1
+  both sides (`HOST_8N1` for the PC's side), the bytes of the reset and its
+  settling dropped, LED2 for the state, B1 between bootloader and firmware.
+  Read only; the README lists the tool options never to use (removing read
+  protection erases the module). Checked: `relay_test` (1799 checks, ASan and
+  UBSan: the rings through every byte value and the 32-bit wrap, the reset
+  sequence's timing and BOOT0 at release), both builds with no warnings, the
+  vector table's USART1/USART3/SysTick entries. Not run on the board; the
+  bootloader's framing, ports and addresses are general knowledge of ST's
+  AN2606, not read here.
+
 ### 2026-12-16
 
 #### Changed

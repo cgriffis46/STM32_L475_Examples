@@ -21,6 +21,7 @@ the console", and iRadio's "simulated Davis ISS". New notes go here.
 ```
 b_l475e_iot01a_bringup/   FreeRTOS + CMSIS-RTOS2 (CMake, and a CubeIDE CMake project)
 b_l475e_iot01a_st_trace/  ST's WiFi_HTTP_Server, unchanged, traced by --wrap
+ism43362_backup/          bare metal: USART1 <-> USART3 to the Wi-Fi module's ROM bootloader
 l475_davis_iss/           bare metal: the SPIRIT1 as a Davis VP2 ISS
 lib/Claude-iTransport/    Claude-iTransport's modules, copied by the sync script
 lib/littlefs/             LittleFS v2.9.3, copied unchanged
@@ -86,15 +87,29 @@ B1's pin and level (PC13, low pressed) are from ST's BSP, the access point
 and UDP behaviour from ST's and Zephyr's code (see Claude-iTransport's
 ISM43362 notes).
 
+## The Wi-Fi module's backup (2026-12-17)
+
+`ism43362_backup` (the owner's request: a backup of the module's firmware before
+any update). From UM2153 Rev 5 and ST's schematic pack (the owner's copies, not
+in the repository): PB12 is ISM43362-BOOT0, PE8 its reset, PD8/PD9 (USART3)
+INTERNAL-UART3 to the module's UART. The program resets the module with BOOT0
+high and relays USART1 (the ST-LINK's COM port) to USART3 at 115200 8E1;
+`HOST_8N1` for a COM port that won't pass parity. Read only: the README warns
+against every tool option that writes, erases or removes readout protection
+(which mass-erases). The bring-up never drives PB12 and its module has booted
+its own firmware for weeks, so BOOT0 is held low on the board or module (an
+inference). The images read are Inventek's: never in a repository. Not run on
+the board.
+
 ## Plans (the owner's, 2026-12-08)
 
-- A weather station example with the SparkFun Weather Shield on the board's
-  Arduino header: Wi-Fi only, uploading straight to Weather Underground (Wi-Fi
-  range is the limit to keep in mind). The Davis ISS stays in its own
-  examples; the radio isn't combined with Wi-Fi (SPI3 is shared and the two
-  chips need different word sizes). The shield's parts and pins are to be
-  checked against SparkFun's schematic and ST's board manual before wiring:
-  nothing about them here is verified yet.
+- Dropped 2026-12-17 (the owner's): the SparkFun Weather Shield (DEV-13956, V12)
+  won't go on this board; it's meant for an Arduino UNO Q instead. Its
+  schematic showed two 5 V hazards for 3.3 V logic: the wind vane's 4.7 kΩ
+  pull-up (R17) to 5 V on A0, and its I2C level shifters' pull-ups to 5 V on
+  SDA/SCL and A4/A5. Next for this board instead: the VL53L0X (I2C2 0x29,
+  XSHUT PC6, GPIO1 PC7/EXTI7, from UM2153) as a snow depth gauge, read
+  indoors first.
 - Later, maybe: bus transactions as queued objects carrying their callbacks
   (a big design change across itransport), and the SPI transfers on DMA
   rather than the HAL's interrupt functions. Both belong in Claude-iTransport
