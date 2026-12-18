@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-12-18
+
+#### Changed
+
+- The Wi-Fi chip's stats are four short lines instead of two long ones: the
+  console's `log` keeps 100 characters a line, so `joins kept`/`by a reset`
+  and the relisten, cleanup, READY and abort counts were cut off (seen on
+  the board, 1217a). Image 1218a. Checked: builds. Not run on the board.
+
 ### 2026-12-17
 
 #### Fixed

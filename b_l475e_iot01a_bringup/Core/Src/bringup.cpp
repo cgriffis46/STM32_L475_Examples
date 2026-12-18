@@ -181,15 +181,20 @@ void logTrace(const char *prefix);
 
 void logChipStats(const char *prefix) {
 	const eswifi::Stats s = g_chip->stats();
-	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu for refused servers), %lu relistens, %lu cleanups, READY rose %lu times, %lu transfers aborted",
+	// The console's log keeps 100 characters a line, its time stamp included:
+	// four short lines, so nothing falls off the end.
+	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu refused servers)",
 	           prefix, static_cast<unsigned long>(s.commands), static_cast<unsigned long>(s.errors),
-	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts), static_cast<unsigned long>(s.staleResets),
-	           static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
+	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts),
+	           static_cast<unsigned long>(s.staleResets));
+	log_printf("%s%lu relistens, %lu cleanups, READY rose %lu times, %lu transfers aborted",
+	           prefix, static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
 	           static_cast<unsigned long>(g_bus->esReadyRises()), static_cast<unsigned long>(g_bus->aborts()));
-	log_printf("%sP? sent %lu, %lu after an Accepted; Accepted in MR %lu, ahead %lu; %lu starts refused \"Already Connected\"; joins kept %lu, joins by a reset %lu",
+	log_printf("%sP? sent %lu, %lu after an Accepted; Accepted in MR %lu, ahead %lu",
 	           prefix, static_cast<unsigned long>(s.peerPolls), static_cast<unsigned long>(s.peerOnAccept),
-	           static_cast<unsigned long>(s.acceptsInMr), static_cast<unsigned long>(s.acceptsAhead),
-	           static_cast<unsigned long>(s.alreadyRefused), static_cast<unsigned long>(s.joinsKept),
+	           static_cast<unsigned long>(s.acceptsInMr), static_cast<unsigned long>(s.acceptsAhead));
+	log_printf("%s%lu starts refused \"Already Connected\"; joins kept %lu, by a reset %lu",
+	           prefix, static_cast<unsigned long>(s.alreadyRefused), static_cast<unsigned long>(s.joinsKept),
 	           static_cast<unsigned long>(s.joinResets));
 	logTrace(prefix);
 }
