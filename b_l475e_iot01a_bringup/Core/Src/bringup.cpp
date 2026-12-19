@@ -486,6 +486,39 @@ void wifiAnswerTap(void*, const eswifi::Answer& a) {
 		g_tapSockLines = g_tapSockLines + 1;
 		return;
 	}
+	// While `wifi trace` runs: each send (S3) and each read that brought
+	// data (R0), its length and its first 16 bytes, so the trace shows which
+	// connection's bytes went through the socket the P0 before them chose
+	// (HTTP's text or Modbus's binary; 2026-12-19, a Modbus client was
+	// answered by the web server). Nothing secret crosses these sockets:
+	// the web is read only and plain, Modbus read only.
+	if (g_traceOn && a.result == 0 && a.cmdLen >= 2 && g_tapSockLines < g_tapSockLimit &&
+	    ((a.cmd[0] == 'S' && a.cmd[1] == '3') || (a.cmd[0] == 'R' && a.cmd[1] == '0'))) {
+		const char* data;
+		unsigned n;
+		if (a.cmd[0] == 'S') {   // "S3=nnnn\r" then the data, in the command buffer
+			n = 0;
+			for (unsigned i = 3; i < a.cmdLen && a.cmd[i] >= '0' && a.cmd[i] <= '9'; ++i) n = n * 10 + (a.cmd[i] - '0');
+			data = a.cmd + a.cmdLen + 1;
+		} else {
+			data = a.body;
+			n = a.bodyLen;
+			while (n > 0 && (data[n - 1] == '\r' || data[n - 1] == '\n' || data[n - 1] == ' ' || data[n - 1] == '>')) --n;
+			if (n >= 2 && data[n - 2] == 'O' && data[n - 1] == 'K') n -= 2;   // the answer's "OK"
+			while (n > 0 && (data[n - 1] == '\r' || data[n - 1] == '\n')) --n;
+			if (n == 0) return;   // polled and empty: not worth a line
+		}
+		char head[24];
+		snprintf(head, sizeof head, "%u B: ", n);
+		static char show[80];
+		const unsigned h = static_cast<unsigned>(strlen(head));
+		memcpy(show, head, h);
+		const unsigned k = n < 16 ? n : 16;
+		memcpy(show + h, data, k);
+		tapText("data", a.cmd, a.cmd[0] == 'S' ? 7 : a.cmdLen, show, h + k);
+		g_tapSockLines = g_tapSockLines + 1;
+		return;
+	}
 	// The access point's start (A0, AD): its "[...]" lines as they are (the
 	// manual's are [AP ], [WEB SVR], [AP DHCP], [JOIN ], [DHCP ]); any other
 	// line only by its length, in case one carries a password.

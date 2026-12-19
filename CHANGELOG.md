@@ -6,6 +6,14 @@
 
 #### Added
 
+- `wifi trace` also logs each send (S3) and each read that brought data
+  (R0): its length and first 16 bytes, after the P0 that chose the socket.
+  On the board (1219a) with the HMI page open and a Modbus client reading
+  once a second, the Modbus client got the web server's HTTP answers
+  (pymodbus: "Invalid Modbus protocol id" 21584, "TP") and the Modbus
+  server counted 2 bad frames: the trace is to show where the connections
+  cross. Image 1219b. Checked: builds. Not run on the board.
+
 - Modbus TCP in the bring-up (`modbus.cpp`, CMake's `MODBUS_TCP`, on with the
   web HMI): the HMI's tags, read only, on port 502 (`MODBUS_PORT`), one
   client at a time, through Claude-iTransport's `ModbusTagMap` and
