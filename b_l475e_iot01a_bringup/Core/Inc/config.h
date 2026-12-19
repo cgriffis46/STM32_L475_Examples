@@ -168,6 +168,26 @@
 #endif
 #endif
 
+/* Modbus TCP (modbus.cpp; CMake's MODBUS_TCP, on by default with the web
+ * HMI): the HMI's tags, read only, on MODBUS_PORT, one client at a time.
+ * Sockets: the web server's, this one's and the time client's are the three
+ * the ISM43362 has left beside the UDP responder's. */
+#ifndef BRINGUP_MODBUS
+#define BRINGUP_MODBUS 0
+#endif
+#ifndef MODBUS_PORT
+#define MODBUS_PORT 502
+#endif
+/* A client silent this long is closed, so a SCADA that went away doesn't
+ * hold the only slot. */
+#ifndef MODBUS_IDLE_MS
+#define MODBUS_IDLE_MS 60000
+#endif
+/* xModbusTcpServer.h's estimate is 1.5 KB; the stats line shows what's left. */
+#ifndef MODBUS_THREAD_STACK
+#define MODBUS_THREAD_STACK 2048
+#endif
+
 /* The AWS build (CMake builds it as b_l475e_iot01a_aws when MBEDTLS_DIR is
  * given): after DNS, AWS IoT Core over MQTT on mutual TLS instead of the echo
  * service. The thing: -DAWS_ENDPOINT/... or Core/Inc/aws_secrets.h

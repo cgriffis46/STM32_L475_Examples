@@ -59,6 +59,7 @@ option(WIFI_WAKE_HIGH "WAKEUP (PB13) high while running, as Zephyr (default low,
 set(MBEDTLS_DIR "" CACHE PATH "mbedTLS 3.6 source tree: builds b_l475e_iot01a_aws as well")
 set(LITTLEFS_DIR "" CACHE PATH "LittleFS 2.9 source tree: LittleFS on the QSPI flash")
 option(WEB_HMI "The web HMI on port 80 (the HMI page, from LittleFS with LITTLEFS_DIR)" ON)
+option(MODBUS_TCP "Modbus TCP on port 502, the HMI's tags read only (needs WEB_HMI)" ON)
 option(TERMINAL_SHELL "Logins and Wi-Fi set-up on the ST-LINK's serial port (needs LITTLEFS_DIR and WEB_HMI)" ON)
 # LittleFS: the repository's own copy (lib/littlefs, v2.9.3) is taken when none
 # is given (the STM32CubeIDE project gives none); -DLITTLEFS_DIR=OFF builds
@@ -232,6 +233,16 @@ if(WEB_HMI)
         set(LOG_DEFS BRINGUP_LOG=1)
     endif()
     set(WEB_INCS "${INET}/http/inc" "${IDISPLAY}/hmi/inc" "${IDISPLAY}/gui/inc" "${IDISPLAY}/inc")
+    # Modbus TCP (modbus.cpp): the same tags through ModbusTagMap, read only.
+    if(MODBUS_TCP)
+        list(APPEND WEB_SOURCES
+            Core/Src/modbus.cpp
+            "${INET}/modbus/src/ModbusTcp.cpp"
+            "${INET}/modbus/src/ModbusTagMap.cpp"
+            "${INET}/modbus/hw/freertos/src/xModbusTcpServer.cpp")
+        list(APPEND WEB_INCS "${INET}/modbus/inc" "${INET}/modbus/hw/freertos/inc")
+        list(APPEND LOG_DEFS BRINGUP_MODBUS=1)
+    endif()
     # The console: xShell on USART1 with iAuth's logins (/etc/users) and the
     # Wi-Fi set-up (/etc/wifi), the panel's HMI tables for its tags.
     if(TERMINAL_SHELL AND NOT LITTLEFS_DIR STREQUAL "")

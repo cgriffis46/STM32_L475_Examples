@@ -42,6 +42,9 @@
 #endif
 #if BRINGUP_WEB
 #include "web.h"
+#if BRINGUP_MODBUS
+#include "modbus.h"
+#endif
 #include "xTagTable.h"
 #endif
 #if BRINGUP_LOG
@@ -715,6 +718,12 @@ void netStart() {
 			           static_cast<unsigned>(wc.port));
 		}
 	}
+#if BRINGUP_MODBUS
+	if (modbus_start(wifi, g_tags)) {
+		log_printf("[modbus] Modbus TCP on %s:%u, read only, one client at a time", ipStr(wifi.address().ip, a),
+		           static_cast<unsigned>(MODBUS_PORT));
+	}
+#endif
 #endif
 #endif
 }
@@ -817,6 +826,16 @@ void statsLine(uint32_t upMs) {
 	           static_cast<unsigned long>(h.errors), static_cast<unsigned long>(h.timeouts),
 	           static_cast<unsigned long>(h.spawnFailures), static_cast<unsigned>(h.active),
 	           static_cast<unsigned long>(h.listenEnded));
+#endif
+#if BRINGUP_MODBUS
+	const xModbusTcpServer::Stats m = modbus_stats();
+	log_printf("[stats] modbus: %lu conn, %lu req, %lu exceptions, %lu bad frames, %lu timeouts, %lu ended%s",
+	           static_cast<unsigned long>(m.accepted), static_cast<unsigned long>(m.requests),
+	           static_cast<unsigned long>(m.exceptions), static_cast<unsigned long>(m.badFrames),
+	           static_cast<unsigned long>(m.timeouts), static_cast<unsigned long>(m.listenEnded),
+	           m.connected ? ", 1 now" : "");
+	log_printf("[stats] modbus thread: %lu of %u B of stack never used", static_cast<unsigned long>(modbus_stack_free()),
+	           static_cast<unsigned>(MODBUS_THREAD_STACK));
 #endif
 	log_printf("[stats] wifi: stack used, most: client threads %lu of %lu B, listeners %lu of %lu B",
 	           static_cast<unsigned long>(g_stats.clientStackPeak.load()), static_cast<unsigned long>(SERVICE_CLIENT_STACK),

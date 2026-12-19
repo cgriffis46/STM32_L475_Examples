@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### 2026-12-19
+
+#### Added
+
+- Modbus TCP in the bring-up (`modbus.cpp`, CMake's `MODBUS_TCP`, on with the
+  web HMI): the HMI's tags, read only, on port 502 (`MODBUS_PORT`), one
+  client at a time, through Claude-iTransport's `ModbusTagMap` and
+  `xModbusTcpServer`. Floats and x10 integers for the HTS221 and LPS22HB,
+  RSSI, uptime, heap, UTC, log and web counts in input registers (04) and
+  the same in holding registers (03); link, sensor, time, log and flash
+  flags as discrete inputs (02). Writes answer exception 01; nothing that
+  drives an output is mapped. A `[stats] modbus` line and its thread's
+  stack. Image 1219a. Checked: builds (+4.4 KB flash, +344 B SRAM1, no new
+  warnings); the map, cut from modbus.cpp, run on the PC through
+  ModbusTagMap over bringup.cpp's tag names (every tag found, `check()` Ok,
+  values and scaling, the gap between blocks exception 02, no reading NaN
+  or exception 04). Not run on the board: whether the ISM43362 keeps a
+  second TCP server (502 beside 80) is not known.
+
 ### 2026-12-18
 
 #### Changed
