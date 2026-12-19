@@ -439,6 +439,8 @@ void logAccepts(const char* how, const eswifi::Answer& a, const char* p, size_t 
 	}
 }
 
+int8_t g_tapSel = -1;   // Wi-Fi thread only
+
 void wifiAnswerTap(void*, const eswifi::Answer& a) {
 	rememberCmd(a);
 	traceCheck();
@@ -476,6 +478,14 @@ void wifiAnswerTap(void*, const eswifi::Answer& a) {
 	// The socket commands' answers (P0..P8; P? and MR only when the answer
 	// changes, since they are polled): to see what the module says while a
 	// server listens. None of them carries the passphrase.
+	// The socket P0 last selected (the module answered OK), for the data
+	// lines below. During a trace the P0s themselves aren't logged: they
+	// alternate every 50 ms and filled the trace's pieces, and lines that
+	// came while a piece waited for the flash were lost (2026-12-19).
+	if (a.cmdLen == 4 && a.cmd[0] == 'P' && a.cmd[1] == '0' && a.cmd[2] == '=' && a.result == 0) {
+		g_tapSel = static_cast<int8_t>(a.cmd[3] - '0');
+		if (g_traceOn) return;
+	}
 	if (a.cmdLen >= 2 && (a.cmd[0] == 'P' || (a.cmd[0] == 'M' && a.cmd[1] == 'R')) && g_tapSockLines < g_tapSockLimit) {
 		const bool polled = a.cmd[1] == '?' || a.cmd[1] == 'R';
 		char *last = a.cmd[1] == '?' ? g_tapLastPeer : g_tapLastMsg;
@@ -509,7 +519,7 @@ void wifiAnswerTap(void*, const eswifi::Answer& a) {
 			if (n == 0) return;   // polled and empty: not worth a line
 		}
 		char head[24];
-		snprintf(head, sizeof head, "%u B: ", n);
+		snprintf(head, sizeof head, "socket %d, %u B: ", static_cast<int>(g_tapSel), n);
 		static char show[80];
 		const unsigned h = static_cast<unsigned>(strlen(head));
 		memcpy(show, head, h);

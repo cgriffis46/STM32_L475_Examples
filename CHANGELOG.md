@@ -6,6 +6,13 @@
 
 #### Added
 
+- During `wifi trace` the P0 commands aren't logged; each data line names
+  the socket the last P0 selected instead. On the board (1219b) P0=1 and
+  P0=3 alternated every 50 ms, a 1 KB piece of the trace filled every 1.6 s,
+  and the lines that came while a piece waited for the flash were lost (297
+  dropped), among them the moment a Modbus connection was closed after the
+  HMI page loaded. Image 1219c. Checked: builds. Not run on the board.
+
 - `wifi trace` also logs each send (S3) and each read that brought data
   (R0): its length and first 16 bytes, after the P0 that chose the socket.
   On the board (1219a) with the HMI page open and a Modbus client reading
