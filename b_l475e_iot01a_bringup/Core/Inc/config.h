@@ -168,10 +168,13 @@
 #endif
 #endif
 
-/* Modbus TCP (modbus.cpp; CMake's MODBUS_TCP, on by default with the web
- * HMI): the HMI's tags, read only, on MODBUS_PORT, one client at a time.
- * Sockets: the web server's, this one's and the time client's are the three
- * the ISM43362 has left beside the UDP responder's. */
+/* Modbus TCP (modbus.cpp; CMake's MODBUS_TCP, off by default): the HMI's
+ * tags, read only, on MODBUS_PORT, one client at a time. Not with the web
+ * server: on the board (2026-12-19) the ISM43362 gave connections to
+ * whichever server's P? asked first (Modbus clients got web pages) and once
+ * stopped taking connections for minutes. Sockets: the web server's, this
+ * one's and the time client's are the three the ISM43362 has left beside
+ * the UDP responder's. */
 #ifndef BRINGUP_MODBUS
 #define BRINGUP_MODBUS 0
 #endif

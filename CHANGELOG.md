@@ -4,6 +4,25 @@
 
 ### 2026-12-19
 
+#### Changed
+
+- Modbus TCP is off by default (`MODBUS_TCP` OFF): one TCP server at a time
+  on the ISM43362's firmware. On the board (1219a to 1219c) with the web
+  server on 80 and Modbus on 502, the module gave new connections to
+  whichever server's P? asked first: Modbus clients got web pages, the
+  Modbus server read browsers' requests (0 good requests in 7 connections),
+  and in the 1219c trace one browser connection (client port 59332) was
+  shown on both sockets, served and let go by each, after which the module
+  took no TCP connection for minutes (ping answered; it came back by
+  itself). Synced Claude-iTransport c0914a9: the driver now resets the
+  module when a P? shows a connection another socket holds or let go of in
+  the last 10 s (`doubleClaimMs`), counted as "double" on the stats line.
+  `wifi trace` remembers each socket's last P? answer, so two servers'
+  unchanged answers aren't all logged. `-DWIFI_SERVER_BACKLOG=n` sets the
+  web server's P8 backlog (default 1). Images 1219d (backlog 1) and
+  1219d_bl3 (backlog 3). Checked: builds, the other two examples build; the
+  guard is tested in Claude-iTransport. Not run on the board.
+
 #### Added
 
 - During `wifi trace` the P0 commands aren't logged; each data line names

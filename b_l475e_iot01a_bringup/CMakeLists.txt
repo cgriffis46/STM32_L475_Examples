@@ -54,12 +54,16 @@ project(b_l475e_iot01a_bringup C CXX ASM)
 
 set(WIFI_SSID "" CACHE STRING "Wi-Fi network to join (or Core/Inc/wifi_secrets.h)")
 set(WIFI_PASS "" CACHE STRING "Its passphrase")
+set(WIFI_SERVER_BACKLOG "" CACHE STRING "The web server's P8 backlog on the module, 0..6 (empty: config.h's 1)")
 set(WIFI_SPI_PRESCALER "" CACHE STRING "SPI3 prescaler, e.g. SPI_BAUDRATEPRESCALER_32 (empty: config.h's /8, 10 MHz)")
 option(WIFI_WAKE_HIGH "WAKEUP (PB13) high while running, as Zephyr (default low, as ST)" OFF)
 set(MBEDTLS_DIR "" CACHE PATH "mbedTLS 3.6 source tree: builds b_l475e_iot01a_aws as well")
 set(LITTLEFS_DIR "" CACHE PATH "LittleFS 2.9 source tree: LittleFS on the QSPI flash")
 option(WEB_HMI "The web HMI on port 80 (the HMI page, from LittleFS with LITTLEFS_DIR)" ON)
-option(MODBUS_TCP "Modbus TCP on port 502, the HMI's tags read only (needs WEB_HMI)" ON)
+# Off by default (2026-12-19): with the web server and Modbus both listening,
+# the ISM43362 (C3.5.2.7) handed connections to the wrong server and once
+# froze for minutes; one TCP server at a time on that module's firmware.
+option(MODBUS_TCP "Modbus TCP on port 502, the HMI's tags read only (needs WEB_HMI; not with the web server on the ISM43362's firmware)" OFF)
 option(TERMINAL_SHELL "Logins and Wi-Fi set-up on the ST-LINK's serial port (needs LITTLEFS_DIR and WEB_HMI)" ON)
 # LittleFS: the repository's own copy (lib/littlefs, v2.9.3) is taken when none
 # is given (the STM32CubeIDE project gives none); -DLITTLEFS_DIR=OFF builds
@@ -149,6 +153,9 @@ if(NOT WIFI_SSID STREQUAL "")
 endif()
 if(NOT WIFI_SPI_PRESCALER STREQUAL "")
     list(APPEND DEFS WIFI_SPI_PRESCALER=${WIFI_SPI_PRESCALER})
+endif()
+if(NOT WIFI_SERVER_BACKLOG STREQUAL "")
+    list(APPEND DEFS WIFI_SERVER_BACKLOG=${WIFI_SERVER_BACKLOG})
 endif()
 # The QSPI flash, and LittleFS on it when LITTLEFS_DIR is given (both builds).
 set(FLASH_SOURCES

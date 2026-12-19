@@ -186,10 +186,10 @@ void logChipStats(const char *prefix) {
 	const eswifi::Stats s = g_chip->stats();
 	// The console's log keeps 100 characters a line, its time stamp included:
 	// four short lines, so nothing falls off the end.
-	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu refused servers)",
+	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu refused, %lu double)",
 	           prefix, static_cast<unsigned long>(s.commands), static_cast<unsigned long>(s.errors),
 	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts),
-	           static_cast<unsigned long>(s.staleResets));
+	           static_cast<unsigned long>(s.staleResets), static_cast<unsigned long>(s.doubleClaims));
 	log_printf("%s%lu relistens, %lu cleanups, READY rose %lu times, %lu transfers aborted",
 	           prefix, static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
 	           static_cast<unsigned long>(g_bus->esReadyRises()), static_cast<unsigned long>(g_bus->aborts()));
@@ -227,7 +227,7 @@ const unsigned kTapSockLines = 60;   // then quiet, so the log isn't flooded
 const unsigned kTapLast = 64;
 volatile unsigned g_tapSockLimit = WIFI_SOCKET_TAP ? kTapSockLines : 0;
 volatile unsigned g_tapSockLines = 0;
-char g_tapLastPeer[kTapLast];
+char g_tapLastPeer[4][kTapLast];   // per socket: two servers' answers alternate (1219c logged every one)
 char g_tapLastMsg[kTapLast];
 
 void traceKeep(const char* text);
@@ -398,7 +398,7 @@ void logRecentCmds() {
 } // namespace
 
 void wifi_socket_tap_arm(unsigned lines) {
-	g_tapLastPeer[0] = 0;
+	for (auto& l : g_tapLastPeer) l[0] = 0;
 	g_tapLastMsg[0] = 0;
 	g_tapSockLines = 0;
 	g_tapSockLimit = lines;
@@ -488,7 +488,7 @@ void wifiAnswerTap(void*, const eswifi::Answer& a) {
 	}
 	if (a.cmdLen >= 2 && (a.cmd[0] == 'P' || (a.cmd[0] == 'M' && a.cmd[1] == 'R')) && g_tapSockLines < g_tapSockLimit) {
 		const bool polled = a.cmd[1] == '?' || a.cmd[1] == 'R';
-		char *last = a.cmd[1] == '?' ? g_tapLastPeer : g_tapLastMsg;
+		char *last = a.cmd[1] == '?' ? g_tapLastPeer[g_tapSel >= 0 && g_tapSel < 4 ? g_tapSel : 0] : g_tapLastMsg;
 		const unsigned n = a.bodyLen < kTapLast - 1 ? a.bodyLen : kTapLast - 1;
 		if (polled && strlen(last) == n && memcmp(last, a.body, n) == 0) return;
 		if (polled) { memcpy(last, a.body, n); last[n] = 0; }
