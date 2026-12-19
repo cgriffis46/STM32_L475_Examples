@@ -2,7 +2,35 @@
 
 ## Unreleased
 
+### 2026-12-18
+
+#### Changed
+
+- ([#3](https://github.com/cgriffis46/STM32_L475_Examples/pull/3)) The Wi-Fi chip's stats are four short lines instead of two long ones: the
+  console's `log` keeps 100 characters a line, so `joins kept`/`by a reset`
+  and the relisten, cleanup, READY and abort counts were cut off (seen on
+  the board, 1217a). Image 1218a. Checked: builds. Not run on the board.
+
 ### 2026-12-17
+
+#### Fixed
+
+- ([#3](https://github.com/cgriffis46/STM32_L475_Examples/pull/3)) Synced Claude-iTransport fb1b570 ([Claude-iTransport#109](https://github.com/cgriffis46/Claude-iTransport/pull/109)): a `wifi join` of the network the module
+  is already on sends nothing and answers at once; another network is joined
+  after a module reset instead of CD. On the board (1216c, 2026-12-17) a
+  `wifi join` of the joined network went CD and C0, and the web server's
+  starts were then refused "Already Connected" until the refusal window
+  reset the module. The stats line counts both (`joins kept`, `joins by a
+  reset`). Checked: builds (232.6 KB, 75.7 KB of SRAM1). Not run on the
+  board.
+
+#### Changed
+
+- ([#3](https://github.com/cgriffis46/STM32_L475_Examples/pull/3)) The "wifi" thread's stack is 2 KB and the bring-up thread's 4 KB
+  (`WIFI_THREAD_STACK`, `BRINGUP_THREAD_STACK` in config.h; were 1.5 and 3
+  KB). In the board's 34 h run of 1216c they left 496 and 440 bytes never
+  used. Both come from the FreeRTOS heap, whose lowest point was 40.2 KB:
+  1.5 KB less of it now. Checked: builds. Not run on the board.
 
 #### Added
 

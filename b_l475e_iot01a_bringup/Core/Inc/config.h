@@ -71,6 +71,16 @@
 #ifndef WIFI_PEER_BACKSTOP_MS
 #define WIFI_PEER_BACKSTOP_MS 2000
 #endif
+/* Thread stacks, bytes, from the FreeRTOS heap. The "wifi" thread runs the
+ * driver and its taps: at 1536 the board (1216c, 2026-12-17, 34 h) left 496
+ * never used. The bring-up thread runs LittleFS, the data log and the stats:
+ * at 3072 it left 440. Both shown on the stats line. */
+#ifndef WIFI_THREAD_STACK
+#define WIFI_THREAD_STACK 2048
+#endif
+#ifndef BRINGUP_THREAD_STACK
+#define BRINGUP_THREAD_STACK 4096
+#endif
 /* The web server's set-up on the module: P8 (backlog, 0..6) and PK (TCP
  * keep-alive in ms, 0: no PK sent). 1215c used Inventek's multi-accept recipe
  * (6 and 3000): the module then announced each connection ("Accepted"), but

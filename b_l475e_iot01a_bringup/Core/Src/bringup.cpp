@@ -148,13 +148,15 @@ void netThread(void *arg) {
 // runCommand 64, finish 248, wifiAnswerTap 96, tapText 56, traceKeep 32
 // (wifiFaultTap 272 on the fault path),
 // then newlib's snprintf and an interrupt's frame (104 B with the FPU's
-// registers). 1 KB overflowed when tapText had 408 and traceKeep 192 (1215c).
+// registers). 1 KB overflowed when tapText had 408 and traceKeep 192 (1215c);
+// at 1.5 KB the board (1216c, 34 h) left 496 B never used, so 2 KB now
+// (WIFI_THREAD_STACK).
 osThreadId_t g_netThread = nullptr;
 
 void startNetThread(xNetInterface &net) {
 	osThreadAttr_t a = {};
 	a.name = "wifi";
-	a.stack_size = 1536;
+	a.stack_size = WIFI_THREAD_STACK;
 	a.priority = osPriorityAboveNormal;   // above the threads it serves
 	g_netThread = osThreadNew(netThread, &net, &a);
 }
@@ -179,15 +181,21 @@ void logTrace(const char *prefix);
 
 void logChipStats(const char *prefix) {
 	const eswifi::Stats s = g_chip->stats();
-	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu for refused servers), %lu relistens, %lu cleanups, READY rose %lu times, %lu transfers aborted",
+	// The console's log keeps 100 characters a line, its time stamp included:
+	// four short lines, so nothing falls off the end.
+	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu refused servers)",
 	           prefix, static_cast<unsigned long>(s.commands), static_cast<unsigned long>(s.errors),
-	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts), static_cast<unsigned long>(s.staleResets),
-	           static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
+	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts),
+	           static_cast<unsigned long>(s.staleResets));
+	log_printf("%s%lu relistens, %lu cleanups, READY rose %lu times, %lu transfers aborted",
+	           prefix, static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
 	           static_cast<unsigned long>(g_bus->esReadyRises()), static_cast<unsigned long>(g_bus->aborts()));
-	log_printf("%sP? sent %lu, %lu after an Accepted; Accepted in MR %lu, ahead %lu; %lu starts refused \"Already Connected\"",
+	log_printf("%sP? sent %lu, %lu after an Accepted; Accepted in MR %lu, ahead %lu",
 	           prefix, static_cast<unsigned long>(s.peerPolls), static_cast<unsigned long>(s.peerOnAccept),
-	           static_cast<unsigned long>(s.acceptsInMr), static_cast<unsigned long>(s.acceptsAhead),
-	           static_cast<unsigned long>(s.alreadyRefused));
+	           static_cast<unsigned long>(s.acceptsInMr), static_cast<unsigned long>(s.acceptsAhead));
+	log_printf("%s%lu starts refused \"Already Connected\"; joins kept %lu, by a reset %lu",
+	           prefix, static_cast<unsigned long>(s.alreadyRefused), static_cast<unsigned long>(s.joinsKept),
+	           static_cast<unsigned long>(s.joinResets));
 	logTrace(prefix);
 }
 
@@ -767,8 +775,8 @@ void statsLine(uint32_t upMs) {
 	           static_cast<unsigned>(xPortGetMinimumEverFreeHeapSize()),
 	           static_cast<unsigned long>(osThreadGetStackSpace(osThreadGetId())));
 	if (g_netThread != nullptr)
-		log_printf("[stats] wifi thread: %lu of 1536 B of stack never used",
-		           static_cast<unsigned long>(osThreadGetStackSpace(g_netThread)));
+		log_printf("[stats] wifi thread: %lu of %u B of stack never used",
+		           static_cast<unsigned long>(osThreadGetStackSpace(g_netThread)), static_cast<unsigned>(WIFI_THREAD_STACK));
 	flash_stats();
 	clock_stats();
 	sensors_stats();
@@ -884,7 +892,7 @@ extern "C" void HAL_GPIO_EXTI_Callback(uint16_t pin) {
 void bringup_start() {
 	osThreadAttr_t a = {};
 	a.name = "bringup";
-	a.stack_size = 3072;   // LittleFS's calls run on it too
+	a.stack_size = BRINGUP_THREAD_STACK;   // LittleFS's calls run on it too
 	a.priority = osPriorityNormal;
 	osThreadNew(bringupThread, nullptr, &a);
 }
