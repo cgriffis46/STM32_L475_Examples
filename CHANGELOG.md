@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### 2026-12-20
+
+#### Changed
+
+- `lib/Claude-iTransport` synced to Claude-iTransport 10821f7 (its main
+  after cgriffis46/Claude-iTransport#112). New in the copy: `iaqcore`,
+  `vl53l7cx`, `I2cBlockTransport`/`Stm32HalI2cBlockTransport`, vl53l8cx as
+  the shared `vl53lmz` engine, and `tools/modbus_poll.py`. A stray
+  `__pycache__` file that came with the last sync is gone. None of these
+  are used by the examples. Checked: all three build; the bring-up's image
+  is byte for byte the 1219d image that ran 20 h on the board (0 module
+  resets, 0 web errors); the ST trace and simulated ISS examples compile
+  no changed file.
+
 ### 2026-12-19
 
 #### Changed
