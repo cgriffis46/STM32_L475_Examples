@@ -6,7 +6,7 @@
 
 #### Changed
 
-- `lib/Claude-iTransport` synced to Claude-iTransport 10821f7 (its main
+- `lib/Claude-iTransport` synced to Claude-iTransport 10821f7 ([#5](https://github.com/cgriffis46/STM32_L475_Examples/pull/5); its main
   after cgriffis46/Claude-iTransport#112). New in the copy: `iaqcore`,
   `vl53l7cx`, `I2cBlockTransport`/`Stm32HalI2cBlockTransport`, vl53l8cx as
   the shared `vl53lmz` engine, and `tools/modbus_poll.py`. A stray
