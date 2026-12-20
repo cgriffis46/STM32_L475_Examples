@@ -101,6 +101,26 @@ its own firmware for weeks, so BOOT0 is held low on the board or module (an
 inference). The images read are Inventek's: never in a repository. Not run on
 the board.
 
+## Modbus TCP (2026-12-19)
+
+The owner's choice (2026-12-15): our own server on the L475, reads only,
+because Modbus TCP has no authentication; never map a safety output.
+`modbus.cpp` serves bringup.cpp's `xTagTable` through `ModbusTagMap` (its
+map and register list in the file's header comment) with one
+`xModbusTcpServer` on port 502. Sockets: the UDP responder holds 3; web, Modbus
+and the time client share the other three, so nothing else may listen
+without dropping one of them. Writes to the map would need Modbus/TCP
+Security (TLS on 802, client certificates): not here.
+On the board (2026-12-19, images 1219a to 1219c) Modbus alone answered
+reads, but with the web server listening too the ISM43362 (C3.5.2.7) gave
+each new connection to whichever server's P? asked first: Modbus clients got
+HTTP answers, the Modbus server got browsers' requests, and once one
+connection was shown on both sockets, served and let go twice, after which
+the module took no TCP connection for minutes. So `MODBUS_TCP` is off by
+default: one TCP server at a time on this module firmware. The driver's
+`doubleClaimMs` guard resets the module when it sees one connection on two
+sockets; it doesn't stop the crossing.
+
 ## Plans (the owner's, 2026-12-08)
 
 - Dropped 2026-12-17 (the owner's): the SparkFun Weather Shield (DEV-13956, V12)

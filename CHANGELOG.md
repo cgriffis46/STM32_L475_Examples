@@ -2,6 +2,62 @@
 
 ## Unreleased
 
+### 2026-12-19
+
+#### Changed
+
+- Modbus TCP is off by default (`MODBUS_TCP` OFF) ([#4](https://github.com/cgriffis46/STM32_L475_Examples/pull/4)): one TCP server at a time
+  on the ISM43362's firmware. On the board (1219a to 1219c) with the web
+  server on 80 and Modbus on 502, the module gave new connections to
+  whichever server's P? asked first: Modbus clients got web pages, the
+  Modbus server read browsers' requests (0 good requests in 7 connections),
+  and in the 1219c trace one browser connection (client port 59332) was
+  shown on both sockets, served and let go by each, after which the module
+  took no TCP connection for minutes (ping answered; it came back by
+  itself). Synced Claude-iTransport c0914a9: the driver now resets the
+  module when a P? shows a connection another socket holds or let go of in
+  the last 10 s (`doubleClaimMs`), counted as "double" on the stats line.
+  `wifi trace` remembers each socket's last P? answer, so two servers'
+  unchanged answers aren't all logged. `-DWIFI_SERVER_BACKLOG=n` sets the
+  web server's P8 backlog (default 1). Images 1219d (backlog 1) and
+  1219d_bl3 (backlog 3). Checked: builds, the other two examples build; the
+  guard is tested in Claude-iTransport. On the board: 1219d (web only) ran
+  72,377 s with 0 module resets, 0 double claims and 1,280 web connections
+  without an error; with Modbus too (1219d_mb_bl3) the guard reset the
+  module 4 times, once per crossing, each back within about 4 to 24 s.
+
+#### Added
+
+- During `wifi trace` ([#4](https://github.com/cgriffis46/STM32_L475_Examples/pull/4)) the P0 commands aren't logged; each data line names
+  the socket the last P0 selected instead. On the board (1219b) P0=1 and
+  P0=3 alternated every 50 ms, a 1 KB piece of the trace filled every 1.6 s,
+  and the lines that came while a piece waited for the flash were lost (297
+  dropped), among them the moment a Modbus connection was closed after the
+  HMI page loaded. Image 1219c. Checked: builds. Not run on the board.
+
+- `wifi trace` ([#4](https://github.com/cgriffis46/STM32_L475_Examples/pull/4)) also logs each send (S3) and each read that brought data
+  (R0): its length and first 16 bytes, after the P0 that chose the socket.
+  On the board (1219a) with the HMI page open and a Modbus client reading
+  once a second, the Modbus client got the web server's HTTP answers
+  (pymodbus: "Invalid Modbus protocol id" 21584, "TP") and the Modbus
+  server counted 2 bad frames: the trace is to show where the connections
+  cross. Image 1219b. Checked: builds. Not run on the board.
+
+- Modbus TCP in the bring-up ([#4](https://github.com/cgriffis46/STM32_L475_Examples/pull/4)) (`modbus.cpp`, CMake's `MODBUS_TCP`, on with the
+  web HMI): the HMI's tags, read only, on port 502 (`MODBUS_PORT`), one
+  client at a time, through Claude-iTransport's `ModbusTagMap` and
+  `xModbusTcpServer`. Floats and x10 integers for the HTS221 and LPS22HB,
+  RSSI, uptime, heap, UTC, log and web counts in input registers (04) and
+  the same in holding registers (03); link, sensor, time, log and flash
+  flags as discrete inputs (02). Writes answer exception 01; nothing that
+  drives an output is mapped. A `[stats] modbus` line and its thread's
+  stack. Image 1219a. Checked: builds (+4.4 KB flash, +344 B SRAM1, no new
+  warnings); the map, cut from modbus.cpp, run on the PC through
+  ModbusTagMap over bringup.cpp's tag names (every tag found, `check()` Ok,
+  values and scaling, the gap between blocks exception 02, no reading NaN
+  or exception 04). Not run on the board: whether the ISM43362 keeps a
+  second TCP server (502 beside 80) is not known.
+
 ### 2026-12-18
 
 #### Changed

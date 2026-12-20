@@ -42,6 +42,9 @@
 #endif
 #if BRINGUP_WEB
 #include "web.h"
+#if BRINGUP_MODBUS
+#include "modbus.h"
+#endif
 #include "xTagTable.h"
 #endif
 #if BRINGUP_LOG
@@ -183,10 +186,10 @@ void logChipStats(const char *prefix) {
 	const eswifi::Stats s = g_chip->stats();
 	// The console's log keeps 100 characters a line, its time stamp included:
 	// four short lines, so nothing falls off the end.
-	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu refused servers)",
+	log_printf("%s%lu commands, %lu errors, %lu timeouts, %lu resets (%lu refused, %lu double)",
 	           prefix, static_cast<unsigned long>(s.commands), static_cast<unsigned long>(s.errors),
 	           static_cast<unsigned long>(s.timeouts), static_cast<unsigned long>(s.restarts),
-	           static_cast<unsigned long>(s.staleResets));
+	           static_cast<unsigned long>(s.staleResets), static_cast<unsigned long>(s.doubleClaims));
 	log_printf("%s%lu relistens, %lu cleanups, READY rose %lu times, %lu transfers aborted",
 	           prefix, static_cast<unsigned long>(s.relistens), static_cast<unsigned long>(s.cleanups),
 	           static_cast<unsigned long>(g_bus->esReadyRises()), static_cast<unsigned long>(g_bus->aborts()));
@@ -224,7 +227,7 @@ const unsigned kTapSockLines = 60;   // then quiet, so the log isn't flooded
 const unsigned kTapLast = 64;
 volatile unsigned g_tapSockLimit = WIFI_SOCKET_TAP ? kTapSockLines : 0;
 volatile unsigned g_tapSockLines = 0;
-char g_tapLastPeer[kTapLast];
+char g_tapLastPeer[4][kTapLast];   // per socket: two servers' answers alternate (1219c logged every one)
 char g_tapLastMsg[kTapLast];
 
 void traceKeep(const char* text);
@@ -395,7 +398,7 @@ void logRecentCmds() {
 } // namespace
 
 void wifi_socket_tap_arm(unsigned lines) {
-	g_tapLastPeer[0] = 0;
+	for (auto& l : g_tapLastPeer) l[0] = 0;
 	g_tapLastMsg[0] = 0;
 	g_tapSockLines = 0;
 	g_tapSockLimit = lines;
@@ -436,6 +439,8 @@ void logAccepts(const char* how, const eswifi::Answer& a, const char* p, size_t 
 	}
 }
 
+int8_t g_tapSel = -1;   // Wi-Fi thread only
+
 void wifiAnswerTap(void*, const eswifi::Answer& a) {
 	rememberCmd(a);
 	traceCheck();
@@ -473,13 +478,54 @@ void wifiAnswerTap(void*, const eswifi::Answer& a) {
 	// The socket commands' answers (P0..P8; P? and MR only when the answer
 	// changes, since they are polled): to see what the module says while a
 	// server listens. None of them carries the passphrase.
+	// The socket P0 last selected (the module answered OK), for the data
+	// lines below. During a trace the P0s themselves aren't logged: they
+	// alternate every 50 ms and filled the trace's pieces, and lines that
+	// came while a piece waited for the flash were lost (2026-12-19).
+	if (a.cmdLen == 4 && a.cmd[0] == 'P' && a.cmd[1] == '0' && a.cmd[2] == '=' && a.result == 0) {
+		g_tapSel = static_cast<int8_t>(a.cmd[3] - '0');
+		if (g_traceOn) return;
+	}
 	if (a.cmdLen >= 2 && (a.cmd[0] == 'P' || (a.cmd[0] == 'M' && a.cmd[1] == 'R')) && g_tapSockLines < g_tapSockLimit) {
 		const bool polled = a.cmd[1] == '?' || a.cmd[1] == 'R';
-		char *last = a.cmd[1] == '?' ? g_tapLastPeer : g_tapLastMsg;
+		char *last = a.cmd[1] == '?' ? g_tapLastPeer[g_tapSel >= 0 && g_tapSel < 4 ? g_tapSel : 0] : g_tapLastMsg;
 		const unsigned n = a.bodyLen < kTapLast - 1 ? a.bodyLen : kTapLast - 1;
 		if (polled && strlen(last) == n && memcmp(last, a.body, n) == 0) return;
 		if (polled) { memcpy(last, a.body, n); last[n] = 0; }
 		tapText(a.result == 0 ? "sock OK" : "sock", a.cmd, a.cmdLen, a.body, a.bodyLen);
+		g_tapSockLines = g_tapSockLines + 1;
+		return;
+	}
+	// While `wifi trace` runs: each send (S3) and each read that brought
+	// data (R0), its length and its first 16 bytes, so the trace shows which
+	// connection's bytes went through the socket the P0 before them chose
+	// (HTTP's text or Modbus's binary; 2026-12-19, a Modbus client was
+	// answered by the web server). Nothing secret crosses these sockets:
+	// the web is read only and plain, Modbus read only.
+	if (g_traceOn && a.result == 0 && a.cmdLen >= 2 && g_tapSockLines < g_tapSockLimit &&
+	    ((a.cmd[0] == 'S' && a.cmd[1] == '3') || (a.cmd[0] == 'R' && a.cmd[1] == '0'))) {
+		const char* data;
+		unsigned n;
+		if (a.cmd[0] == 'S') {   // "S3=nnnn\r" then the data, in the command buffer
+			n = 0;
+			for (unsigned i = 3; i < a.cmdLen && a.cmd[i] >= '0' && a.cmd[i] <= '9'; ++i) n = n * 10 + (a.cmd[i] - '0');
+			data = a.cmd + a.cmdLen + 1;
+		} else {
+			data = a.body;
+			n = a.bodyLen;
+			while (n > 0 && (data[n - 1] == '\r' || data[n - 1] == '\n' || data[n - 1] == ' ' || data[n - 1] == '>')) --n;
+			if (n >= 2 && data[n - 2] == 'O' && data[n - 1] == 'K') n -= 2;   // the answer's "OK"
+			while (n > 0 && (data[n - 1] == '\r' || data[n - 1] == '\n')) --n;
+			if (n == 0) return;   // polled and empty: not worth a line
+		}
+		char head[24];
+		snprintf(head, sizeof head, "socket %d, %u B: ", static_cast<int>(g_tapSel), n);
+		static char show[80];
+		const unsigned h = static_cast<unsigned>(strlen(head));
+		memcpy(show, head, h);
+		const unsigned k = n < 16 ? n : 16;
+		memcpy(show + h, data, k);
+		tapText("data", a.cmd, a.cmd[0] == 'S' ? 7 : a.cmdLen, show, h + k);
 		g_tapSockLines = g_tapSockLines + 1;
 		return;
 	}
@@ -715,6 +761,12 @@ void netStart() {
 			           static_cast<unsigned>(wc.port));
 		}
 	}
+#if BRINGUP_MODBUS
+	if (modbus_start(wifi, g_tags)) {
+		log_printf("[modbus] Modbus TCP on %s:%u, read only, one client at a time", ipStr(wifi.address().ip, a),
+		           static_cast<unsigned>(MODBUS_PORT));
+	}
+#endif
 #endif
 #endif
 }
@@ -817,6 +869,16 @@ void statsLine(uint32_t upMs) {
 	           static_cast<unsigned long>(h.errors), static_cast<unsigned long>(h.timeouts),
 	           static_cast<unsigned long>(h.spawnFailures), static_cast<unsigned>(h.active),
 	           static_cast<unsigned long>(h.listenEnded));
+#endif
+#if BRINGUP_MODBUS
+	const xModbusTcpServer::Stats m = modbus_stats();
+	log_printf("[stats] modbus: %lu conn, %lu req, %lu exceptions, %lu bad frames, %lu timeouts, %lu ended%s",
+	           static_cast<unsigned long>(m.accepted), static_cast<unsigned long>(m.requests),
+	           static_cast<unsigned long>(m.exceptions), static_cast<unsigned long>(m.badFrames),
+	           static_cast<unsigned long>(m.timeouts), static_cast<unsigned long>(m.listenEnded),
+	           m.connected ? ", 1 now" : "");
+	log_printf("[stats] modbus thread: %lu of %u B of stack never used", static_cast<unsigned long>(modbus_stack_free()),
+	           static_cast<unsigned>(MODBUS_THREAD_STACK));
 #endif
 	log_printf("[stats] wifi: stack used, most: client threads %lu of %lu B, listeners %lu of %lu B",
 	           static_cast<unsigned long>(g_stats.clientStackPeak.load()), static_cast<unsigned long>(SERVICE_CLIENT_STACK),
