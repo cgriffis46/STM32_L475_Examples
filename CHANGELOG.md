@@ -6,7 +6,7 @@
 
 #### Changed
 
-- Modbus TCP is off by default (`MODBUS_TCP` OFF): one TCP server at a time
+- Modbus TCP is off by default (`MODBUS_TCP` OFF) ([#4](https://github.com/cgriffis46/STM32_L475_Examples/pull/4)): one TCP server at a time
   on the ISM43362's firmware. On the board (1219a to 1219c) with the web
   server on 80 and Modbus on 502, the module gave new connections to
   whichever server's P? asked first: Modbus clients got web pages, the
@@ -21,18 +21,21 @@
   unchanged answers aren't all logged. `-DWIFI_SERVER_BACKLOG=n` sets the
   web server's P8 backlog (default 1). Images 1219d (backlog 1) and
   1219d_bl3 (backlog 3). Checked: builds, the other two examples build; the
-  guard is tested in Claude-iTransport. Not run on the board.
+  guard is tested in Claude-iTransport. On the board: 1219d (web only) ran
+  72,377 s with 0 module resets, 0 double claims and 1,280 web connections
+  without an error; with Modbus too (1219d_mb_bl3) the guard reset the
+  module 4 times, once per crossing, each back within about 4 to 24 s.
 
 #### Added
 
-- During `wifi trace` the P0 commands aren't logged; each data line names
+- During `wifi trace` ([#4](https://github.com/cgriffis46/STM32_L475_Examples/pull/4)) the P0 commands aren't logged; each data line names
   the socket the last P0 selected instead. On the board (1219b) P0=1 and
   P0=3 alternated every 50 ms, a 1 KB piece of the trace filled every 1.6 s,
   and the lines that came while a piece waited for the flash were lost (297
   dropped), among them the moment a Modbus connection was closed after the
   HMI page loaded. Image 1219c. Checked: builds. Not run on the board.
 
-- `wifi trace` also logs each send (S3) and each read that brought data
+- `wifi trace` ([#4](https://github.com/cgriffis46/STM32_L475_Examples/pull/4)) also logs each send (S3) and each read that brought data
   (R0): its length and first 16 bytes, after the P0 that chose the socket.
   On the board (1219a) with the HMI page open and a Modbus client reading
   once a second, the Modbus client got the web server's HTTP answers
@@ -40,7 +43,7 @@
   server counted 2 bad frames: the trace is to show where the connections
   cross. Image 1219b. Checked: builds. Not run on the board.
 
-- Modbus TCP in the bring-up (`modbus.cpp`, CMake's `MODBUS_TCP`, on with the
+- Modbus TCP in the bring-up ([#4](https://github.com/cgriffis46/STM32_L475_Examples/pull/4)) (`modbus.cpp`, CMake's `MODBUS_TCP`, on with the
   web HMI): the HMI's tags, read only, on port 502 (`MODBUS_PORT`), one
   client at a time, through Claude-iTransport's `ModbusTagMap` and
   `xModbusTcpServer`. Floats and x10 integers for the HTS221 and LPS22HB,
