@@ -6,7 +6,7 @@
 
 #### Added
 
-- Board results for the 1219d image (web server only, backlog 1), from the
+- Board results for the 1219d image (web server only, backlog 1) ([#6](https://github.com/cgriffis46/STM32_L475_Examples/pull/6)), from the
   owner's console logs. No firmware change. Two more runs since the 72,377 s
   one, both without a module reset, a lost link, a web error or a dropped
   log record:
