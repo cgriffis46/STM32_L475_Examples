@@ -292,6 +292,25 @@ VT100 terminal) set to UTF-8.
   ground's by hand for now. The laser leaves the front of the board: take
   the protective film off the sensor, if it still has one. Daylight shortens its reach a
   lot (general knowledge), so watch the share and the ambient outdoors.
+- **A VL53L0X on a cable** (`-DTOF_REMOTE=ON`, off by default), for the snow
+  gauge's own arm: read in place of the board's, which then stays in reset.
+  The same screen, tags and log columns show it. On the Arduino header:
+
+  | Breakout (Adafruit's) | Header | MCU |
+  | --- | --- | --- |
+  | VIN | 3V3 | |
+  | GND | GND | |
+  | SCL | D15 | PB8, I2C1 |
+  | SDA | D14 | PB9, I2C1 |
+  | XSHUT | D2 | PD14 |
+
+  Wire XSHUT: it resets the sensor at each start, so one left in the middle
+  of a read or its start-up by an MCU reset comes back. The board has no
+  pull-ups on D14/D15; the breakout's are 10k (general knowledge), so for a
+  cable near 1 m add 4.7k from SDA and from SCL to 3V3. I2C1 has its own
+  mutex: a cable fault doesn't stop the board's sensors. Wire it with the
+  power off. Nothing frees an SDA line held low while running: that takes a
+  board reset. Not run on a board.
 - **The data log** (`datalog.cpp`, with LittleFS and the web HMI): every
   minute (`LOG_PERIOD_MS`) a record, written 10 at a time
   (`LOG_FLUSH_RECORDS`; or after 10 min) so the flash sees few writes and a

@@ -95,9 +95,11 @@ schematic, whose pull-ups go to 3.3 V, so `io_2v8`). The bring-up reads and
 logs a distance only. The mount, the owner's choice (2026-12-30): a separate
 sensor on a low arm, the L475 dry in the Stevenson screen (too high for a
 VL53L0X in daylight, by general knowledge); the board's own VL53L0X is for
-trying the idea out. Not decided: which sensor, the cable (I2C1 on the
-Arduino header, D14/D15, or an RS485 head as the wind vane's), how the
-bare-ground distance is set and kept, and where the depth is worked out.
+trying the idea out. The sensor to begin with is the owner's Adafruit
+VL53L0X breakout, on a cable to I2C1 (`TOF_REMOTE`: D15/D14, XSHUT D2; the
+board's own then stays in reset). Not decided: whether the arm keeps I2C or
+gets an RS485 head as the wind vane's, how the bare-ground distance is set
+and kept, and where the depth is worked out.
 
 ## The Wi-Fi module's backup (2026-12-17)
 

@@ -20,6 +20,7 @@
 # Options:
 #   -DWIFI_SSID=... -DWIFI_PASS=...  the network (or Core/Inc/wifi_secrets.h)
 #   -DWIFI_SPI_PRESCALER=SPI_BAUDRATEPRESCALER_32   SPI3 slower (default /8, 10 MHz)
+#   -DTOF_REMOTE=ON                  a VL53L0X on a cable (D14/D15, XSHUT D2), not the board's
 #   -DWIFI_WAKE_HIGH=ON              WAKEUP (PB13) high, as Zephyr drives it (default low, ST's)
 #   -DWEB_HMI=OFF                    no web HMI (default on, not in the AWS build: the HMI page of
 #                                    hmi/bringup.json on port 80, from LittleFS with LITTLEFS_DIR;
@@ -57,6 +58,7 @@ set(WIFI_PASS "" CACHE STRING "Its passphrase")
 set(WIFI_SERVER_BACKLOG "" CACHE STRING "The web server's P8 backlog on the module, 0..6 (empty: config.h's 1)")
 set(WIFI_SPI_PRESCALER "" CACHE STRING "SPI3 prescaler, e.g. SPI_BAUDRATEPRESCALER_32 (empty: config.h's /8, 10 MHz)")
 option(WIFI_WAKE_HIGH "WAKEUP (PB13) high while running, as Zephyr (default low, as ST)" OFF)
+option(TOF_REMOTE "The VL53L0X read is one on a cable, on I2C1 (D14/D15; XSHUT D2), not the board's" OFF)
 set(MBEDTLS_DIR "" CACHE PATH "mbedTLS 3.6 source tree: builds b_l475e_iot01a_aws as well")
 set(LITTLEFS_DIR "" CACHE PATH "LittleFS 2.9 source tree: LittleFS on the QSPI flash")
 option(WEB_HMI "The web HMI on port 80 (the HMI page, from LittleFS with LITTLEFS_DIR)" ON)
@@ -147,7 +149,7 @@ set(INET "${REPO}/iNetTransport")
 set(L432 "${INET}/examples/stm32l432kc_atwin1500c_bringup")
 
 set(CPU_FLAGS -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard)
-set(DEFS USE_HAL_DRIVER STM32L475xx ITRANSPORT_DEBUG=0 WIFI_WAKE_HIGH=$<BOOL:${WIFI_WAKE_HIGH}>)
+set(DEFS USE_HAL_DRIVER STM32L475xx ITRANSPORT_DEBUG=0 WIFI_WAKE_HIGH=$<BOOL:${WIFI_WAKE_HIGH}> TOF_REMOTE=$<BOOL:${TOF_REMOTE}>)
 if(NOT WIFI_SSID STREQUAL "")
     list(APPEND DEFS "WIFI_SSID=\"${WIFI_SSID}\"" "WIFI_PASS=\"${WIFI_PASS}\"")
 endif()

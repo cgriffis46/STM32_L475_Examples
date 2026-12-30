@@ -22,6 +22,10 @@
  *   VL53L0X (I2C2, 0x29): XSHUT PC6; GPIO1 PC7, not used (it is polled)
  *     HTS221 0x5F (humidity, temperature), LPS22HB 0x5D (pressure)
  *
+ *   With TOF_REMOTE, a VL53L0X on a cable in place of the board's, on the
+ *   Arduino header (UM2153): I2C1 (AF4) SCL PB8 (D15), SDA PB9 (D14),
+ *   XSHUT PD14 (D2)
+ *
  *   B1 (USER, blue): PC13, low while pressed, EXTI15_10 on both edges
  *     (ST's BSP: USER_BUTTON_PIN, falling edge for a press; the board's
  *     pull-up, so none inside)
@@ -57,12 +61,22 @@ extern "C" {
 #define BUTTON_GPIO_Port     GPIOC
 #define TOF_XSHUT_Pin        GPIO_PIN_6    /* the VL53L0X's XSHUT, low = off (UM2153, MB1297's schematic) */
 #define TOF_XSHUT_GPIO_Port  GPIOC
+/* 1: the snow gauge's VL53L0X is one on a cable (I2C1), the board's stays off
+ * (CMake's TOF_REMOTE). */
+#ifndef TOF_REMOTE
+#define TOF_REMOTE 0
+#endif
+#define TOF_REMOTE_XSHUT_Pin        GPIO_PIN_14   /* D2 */
+#define TOF_REMOTE_XSHUT_GPIO_Port  GPIOD
 
 extern SPI_HandleTypeDef  hspi3;    /* ISM43362, 16-bit words */
 extern UART_HandleTypeDef huart1;   /* log */
 extern RNG_HandleTypeDef  hrng;     /* TLS entropy (the AWS build) */
 extern QSPI_HandleTypeDef hqspi;    /* MX25R6435F */
 extern I2C_HandleTypeDef  hi2c2;    /* HTS221, LPS22HB, VL53L0X (the board's sensors) */
+#if TOF_REMOTE
+extern I2C_HandleTypeDef  hi2c1;    /* the VL53L0X on a cable */
+#endif
 extern RTC_HandleTypeDef  hrtc;
 
 void Error_Handler(void);

@@ -6,6 +6,12 @@
 
 #### Added
 
+- `-DTOF_REMOTE=ON`: the bring-up reads a VL53L0X on a cable (I2C1 on the
+  Arduino header: D15 SCL, D14 SDA, XSHUT on D2) in place of the board's,
+  for the snow gauge's arm, on a mutex of its own. Off by default. Image
+  1230b has it on. Checked: both builds (76.9 KB of RAM with it), I2C1's
+  interrupts linked to their handlers, BringupWeb_test on the PC. Not run on
+  a board.
 - The bring-up reads the board's VL53L0X (time of flight), the first step of
   a snow gauge: once a second with a 200 ms budget, in the sensor thread
   (its stack 1.5 KB, was 1 KB; what's left is on the stats line). A new HMI

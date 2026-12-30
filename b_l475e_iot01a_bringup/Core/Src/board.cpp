@@ -16,6 +16,9 @@ UART_HandleTypeDef huart1;
 RNG_HandleTypeDef  hrng;
 QSPI_HandleTypeDef hqspi;
 I2C_HandleTypeDef  hi2c2;
+#if TOF_REMOTE
+I2C_HandleTypeDef  hi2c1;
+#endif
 RTC_HandleTypeDef  hrtc;
 
 static int s_lseOk = 0;
@@ -149,6 +152,9 @@ static void gpio_init(void) {
 	HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_RESET);
 	// The VL53L0X off until board_i2c2_init(), so each start finds it reset.
 	HAL_GPIO_WritePin(TOF_XSHUT_GPIO_Port, TOF_XSHUT_Pin, GPIO_PIN_RESET);
+#if TOF_REMOTE
+	HAL_GPIO_WritePin(TOF_REMOTE_XSHUT_GPIO_Port, TOF_REMOTE_XSHUT_Pin, GPIO_PIN_RESET);   // until board_i2c1_init()
+#endif
 
 	GPIO_InitTypeDef g = {};
 	g.Mode = GPIO_MODE_OUTPUT_PP;
@@ -167,6 +173,10 @@ static void gpio_init(void) {
 	HAL_GPIO_Init(BLE_RST_GPIO_Port, &g);
 	g.Pin = TOF_XSHUT_Pin;
 	HAL_GPIO_Init(TOF_XSHUT_GPIO_Port, &g);
+#if TOF_REMOTE
+	g.Pin = TOF_REMOTE_XSHUT_Pin;
+	HAL_GPIO_Init(TOF_REMOTE_XSHUT_GPIO_Port, &g);
+#endif
 
 	// CMD/DATA READY: the module drives it; each rise is an interrupt.
 	g.Mode = GPIO_MODE_IT_RISING;
@@ -250,7 +260,8 @@ int board_qspi_ok(void) { return s_qspiOk; }
 // own resistors aren't known here), I2C2's clock from PCLK1 (80 MHz) and
 // ST's timing word for it, 0x00702681 (100 kHz), the analog filter on. The
 // HTS221 (0x5F), LPS22HB (0x5D) and VL53L0X (0x29) are on it, among the
-// board's sensors. The VL53L0X is let out of reset here (XSHUT high).
+// board's sensors. The VL53L0X is let out of reset here (XSHUT high), unless
+// one on a cable is used in its place (TOF_REMOTE).
 int board_i2c2_init(void) {
 	RCC_PeriphCLKInitTypeDef pc = {};
 	pc.PeriphClockSelection = RCC_PERIPHCLK_I2C2;
@@ -267,9 +278,30 @@ int board_i2c2_init(void) {
 	hi2c2.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
 	if (HAL_I2C_Init(&hi2c2) != HAL_OK) return 0;
 	if (HAL_I2CEx_ConfigAnalogFilter(&hi2c2, I2C_ANALOGFILTER_ENABLE) != HAL_OK) return 0;
+#if !TOF_REMOTE
 	HAL_GPIO_WritePin(TOF_XSHUT_GPIO_Port, TOF_XSHUT_Pin, GPIO_PIN_SET);
+#endif
 	return 1;
 }
+
+#if TOF_REMOTE
+// I2C1 on the Arduino header, for a sensor on a cable: PB8 SCL (D15), PB9
+// SDA (D14), AF4, set as I2C2. UM2153 and MB1297's schematic show no
+// pull-ups on these two: the sensor's breakout must have them (the MCU's own
+// are weak). Its VL53L0X is let out of reset here (D2 high).
+int board_i2c1_init(void) {
+	RCC_PeriphCLKInitTypeDef pc = {};
+	pc.PeriphClockSelection = RCC_PERIPHCLK_I2C1;
+	pc.I2c1ClockSelection = RCC_I2C1CLKSOURCE_PCLK1;
+	if (HAL_RCCEx_PeriphCLKConfig(&pc) != HAL_OK) return 0;
+	hi2c1.Instance = I2C1;
+	hi2c1.Init = hi2c2.Init;   // 7-bit, 100 kHz from the same clock
+	if (HAL_I2C_Init(&hi2c1) != HAL_OK) return 0;
+	if (HAL_I2CEx_ConfigAnalogFilter(&hi2c1, I2C_ANALOGFILTER_ENABLE) != HAL_OK) return 0;
+	HAL_GPIO_WritePin(TOF_REMOTE_XSHUT_GPIO_Port, TOF_REMOTE_XSHUT_Pin, GPIO_PIN_SET);
+	return 1;
+}
+#endif
 
 // ---- the RTC: the time of day, kept through a reset ----
 //
@@ -449,13 +481,27 @@ extern "C" void HAL_UART_MspInit(UART_HandleTypeDef *h) {
 }
 
 extern "C" void HAL_I2C_MspInit(I2C_HandleTypeDef *h) {
-	if (h->Instance != I2C2) return;
 	__HAL_RCC_GPIOB_CLK_ENABLE();
-	__HAL_RCC_I2C2_CLK_ENABLE();
 	GPIO_InitTypeDef g = {};
 	g.Mode = GPIO_MODE_AF_OD;
 	g.Pull = GPIO_PULLUP;
 	g.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+#if TOF_REMOTE
+	if (h->Instance == I2C1) {
+		__HAL_RCC_I2C1_CLK_ENABLE();
+		g.Speed = GPIO_SPEED_FREQ_LOW;       // a cable: gentler edges
+		g.Alternate = GPIO_AF4_I2C1;
+		g.Pin = GPIO_PIN_8 | GPIO_PIN_9;     // SCL, SDA
+		HAL_GPIO_Init(GPIOB, &g);
+		HAL_NVIC_SetPriority(I2C1_EV_IRQn, kIrqPriority, 0);
+		HAL_NVIC_EnableIRQ(I2C1_EV_IRQn);
+		HAL_NVIC_SetPriority(I2C1_ER_IRQn, kIrqPriority, 0);
+		HAL_NVIC_EnableIRQ(I2C1_ER_IRQn);
+		return;
+	}
+#endif
+	if (h->Instance != I2C2) return;
+	__HAL_RCC_I2C2_CLK_ENABLE();
 	g.Alternate = GPIO_AF4_I2C2;
 	g.Pin = GPIO_PIN_10 | GPIO_PIN_11;   // SCL, SDA
 	HAL_GPIO_Init(GPIOB, &g);
@@ -492,3 +538,7 @@ extern "C" void EXTI15_10_IRQHandler(void) { HAL_GPIO_EXTI_IRQHandler(BUTTON_Pin
 extern "C" void USART1_IRQHandler(void) { HAL_UART_IRQHandler(&huart1); }
 extern "C" void I2C2_EV_IRQHandler(void) { HAL_I2C_EV_IRQHandler(&hi2c2); }
 extern "C" void I2C2_ER_IRQHandler(void) { HAL_I2C_ER_IRQHandler(&hi2c2); }
+#if TOF_REMOTE
+extern "C" void I2C1_EV_IRQHandler(void) { HAL_I2C_EV_IRQHandler(&hi2c1); }
+extern "C" void I2C1_ER_IRQHandler(void) { HAL_I2C_ER_IRQHandler(&hi2c1); }
+#endif
