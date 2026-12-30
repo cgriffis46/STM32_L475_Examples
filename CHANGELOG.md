@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### 2026-12-30
+
+#### Added
+
+- Board results for the 1219d image (web server only, backlog 1) ([#6](https://github.com/cgriffis46/STM32_L475_Examples/pull/6)), from the
+  owner's console logs. No firmware change. Two more runs since the 72,377 s
+  one, both without a module reset, a lost link, a web error or a dropped
+  log record:
+  - From 2026-12-22 to at least 205,611 s (57 h): 844 web requests, 6 of
+    5,084,004 module commands answered with an error.
+  - From 2026-12-25 to at least 433,733 s (5.0 days, still running): 14,026
+    web requests, 14 of 10,772,485 module commands answered with an error,
+    7,220 log records written, 21 time syncs. Lowest free heap 38,608 B and
+    1,168 of the `wifi` thread's 2,048 B of stack never used, the same in
+    every run.
+  - The board restarted between runs. Before the 22 December run the PC
+    powering it had restarted; why it restarted on 25 December isn't known.
+  - The uptime counter runs about 0.05 % slow against the RTC (46 s in a
+    day). The MSI locked to the LSE at about 3.998 MHz would explain it
+    (general knowledge, not checked against ST's manual). Dates and times
+    come from the RTC and aren't affected.
+
 ### 2026-12-20
 
 #### Changed
