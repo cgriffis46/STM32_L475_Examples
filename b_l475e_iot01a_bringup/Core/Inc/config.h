@@ -253,6 +253,19 @@
 #ifndef SENSOR_STALE_MS
 #define SENSOR_STALE_MS 5000u
 #endif
+/* The board's VL53L0X (time of flight, sensors.cpp): a measurement every
+ * TOF_PERIOD_MS taking TOF_BUDGET_US (longer: less noise), and the median
+ * of the last TOF_WINDOW of them (compile time; a minute here), none while
+ * fewer than a third found a target. */
+#ifndef TOF_PERIOD_MS
+#define TOF_PERIOD_MS 1000u
+#endif
+#ifndef TOF_BUDGET_US
+#define TOF_BUDGET_US 200000u
+#endif
+#ifndef TOF_WINDOW
+#define TOF_WINDOW 60
+#endif
 
 /* The data log (datalog.cpp, with LittleFS: CMake's BRINGUP_LOG, on with
  * LITTLEFS_DIR): a record every LOG_PERIOD_MS into a CSV file a day under

@@ -147,6 +147,8 @@ static void gpio_init(void) {
 	HAL_GPIO_WritePin(BLE_CS_GPIO_Port, BLE_CS_Pin, GPIO_PIN_SET);
 	HAL_GPIO_WritePin(BLE_RST_GPIO_Port, BLE_RST_Pin, GPIO_PIN_RESET);
 	HAL_GPIO_WritePin(LED_GPIO_Port, LED_Pin, GPIO_PIN_RESET);
+	// The VL53L0X off until board_i2c2_init(), so each start finds it reset.
+	HAL_GPIO_WritePin(TOF_XSHUT_GPIO_Port, TOF_XSHUT_Pin, GPIO_PIN_RESET);
 
 	GPIO_InitTypeDef g = {};
 	g.Mode = GPIO_MODE_OUTPUT_PP;
@@ -163,6 +165,8 @@ static void gpio_init(void) {
 	HAL_GPIO_Init(BLE_CS_GPIO_Port, &g);
 	g.Pin = BLE_RST_Pin;
 	HAL_GPIO_Init(BLE_RST_GPIO_Port, &g);
+	g.Pin = TOF_XSHUT_Pin;
+	HAL_GPIO_Init(TOF_XSHUT_GPIO_Port, &g);
 
 	// CMD/DATA READY: the module drives it; each rise is an interrupt.
 	g.Mode = GPIO_MODE_IT_RISING;
@@ -245,7 +249,8 @@ int board_qspi_ok(void) { return s_qspiOk; }
 // PB10 SCL, PB11 SDA (AF4, open drain, the internal pull-ups; the board's
 // own resistors aren't known here), I2C2's clock from PCLK1 (80 MHz) and
 // ST's timing word for it, 0x00702681 (100 kHz), the analog filter on. The
-// HTS221 (0x5F) and LPS22HB (0x5D) are on it, among the board's sensors.
+// HTS221 (0x5F), LPS22HB (0x5D) and VL53L0X (0x29) are on it, among the
+// board's sensors. The VL53L0X is let out of reset here (XSHUT high).
 int board_i2c2_init(void) {
 	RCC_PeriphCLKInitTypeDef pc = {};
 	pc.PeriphClockSelection = RCC_PERIPHCLK_I2C2;
@@ -261,7 +266,9 @@ int board_i2c2_init(void) {
 	hi2c2.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
 	hi2c2.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
 	if (HAL_I2C_Init(&hi2c2) != HAL_OK) return 0;
-	return HAL_I2CEx_ConfigAnalogFilter(&hi2c2, I2C_ANALOGFILTER_ENABLE) == HAL_OK;
+	if (HAL_I2CEx_ConfigAnalogFilter(&hi2c2, I2C_ANALOGFILTER_ENABLE) != HAL_OK) return 0;
+	HAL_GPIO_WritePin(TOF_XSHUT_GPIO_Port, TOF_XSHUT_Pin, GPIO_PIN_SET);
+	return 1;
 }
 
 // ---- the RTC: the time of day, kept through a reset ----

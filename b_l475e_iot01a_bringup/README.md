@@ -12,7 +12,7 @@ HMI page for `hmi/bringup.json` (the board's uptime and heap, the Wi-Fi's
 link, RSSI and traffic, the flash's start count and use, the web server's
 own counters), served from LittleFS on the QSPI flash, its values live from
 `GET /api/tags`. Alongside: the board's HTS221 (temperature, humidity) and
-LPS22HB (pressure) on I2C2, the RTC set from the Date header of an HTTP answer
+LPS22HB (pressure) and VL53L0X (distance) on I2C2, the RTC set from the Date header of an HTTP answer
 (the module gives no time), and a data log, a record a minute in a CSV file a
 day on the flash, listed at `/logs` and downloaded from the board.
 
@@ -280,16 +280,31 @@ VT100 terminal) set to UTF-8.
   state machines. A reading over 5 s old counts as none (NAN, an empty CSV
   field). Both sit on the board beside the MCU and the module: they read the
   board's air, a degree or more warm.
+- **The VL53L0X** (0x29 on the same bus; XSHUT PC6), the start of a snow
+  gauge: a 200 ms measurement a second (`TOF_PERIOD_MS`, `TOF_BUDGET_US`) by
+  isensor's `vl53l0x`, in the same thread. The HMI's "VL53L0X distance"
+  screen shows the last distance, the median of the last minute
+  (`snow::RangeWindow`, none while under a third of the readings found a
+  target), that share, the return signal, the background light and ST's
+  range status (0 valid, 1 sigma, 2 signal, 3 too near, 4 phase, 5
+  hardware, 255 none). The log keeps the median, the share, signal and
+  ambient. It is a distance, not a snow depth: subtract it from the bare
+  ground's by hand for now. The laser leaves the front of the board: take
+  the protective film off the sensor, if it still has one. Daylight shortens its reach a
+  lot (general knowledge), so watch the share and the ambient outdoors.
 - **The data log** (`datalog.cpp`, with LittleFS and the web HMI): every
   minute (`LOG_PERIOD_MS`) a record, written 10 at a time
   (`LOG_FLUSH_RECORDS`; or after 10 min) so the flash sees few writes and a
   power cut loses at most those. Files in `/www/log`:
 
   ```
-  20261207.csv    utc,boot,uptime_s,t_c,rh_pct,p_hpa,lps_t_c,heap,rssi
-                  2026-12-07T12:34:00Z,42,3600,22.41,41.0,1013.27,23.12,21344,-52
+  20261207.csv    utc,boot,uptime_s,t_c,rh_pct,p_hpa,lps_t_c,heap,rssi,tof_mm,tof_valid_pct,tof_sig_kcps,tof_amb_kcps
+                  2026-12-07T12:34:00Z,42,3600,22.41,41.0,1013.27,23.12,21344,-52,611,100,5120,240
   b00042.csv      the records of start 42 made before the time was known (utc empty)
   ```
+
+  The four `tof_` columns came later (2026-12-30): a day's file begun by an
+  older image keeps its shorter header, with the new values past its end.
 
   A day is UTC (`-DLOG_DAY_OFFSET_S=-21600` for a fixed offset; no daylight
   saving). An append is all or nothing (LittleFS commits a file only when its

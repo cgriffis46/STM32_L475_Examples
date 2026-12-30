@@ -77,6 +77,9 @@ struct Values {
 	uint32_t requests, errors, active, echoConns;
 	float tempC, humidity, pressure, lpsTempC;
 	bool htsOk, lpsOk;
+	float tofMm, tofMedianMm, tofValidPct, tofSignal, tofAmbient;
+	uint32_t tofStatus;
+	bool tofOk;
 	bool timeKnown;
 	uint32_t utcDays, utcTime, timeSyncs;
 	bool logOn;
@@ -111,6 +114,13 @@ const xTagTable::Entry kTags[] = {
 	xTagTable::var("env.lps_t_c", g_v.lpsTempC),
 	xTagTable::var("env.hts_ok", g_v.htsOk),
 	xTagTable::var("env.lps_ok", g_v.lpsOk),
+	xTagTable::var("tof.mm", g_v.tofMm),
+	xTagTable::var("tof.median", g_v.tofMedianMm),
+	xTagTable::var("tof.valid", g_v.tofValidPct),
+	xTagTable::var("tof.signal", g_v.tofSignal),
+	xTagTable::var("tof.ambient", g_v.tofAmbient),
+	xTagTable::var("tof.status", g_v.tofStatus),
+	xTagTable::var("tof.ok", g_v.tofOk),
 	xTagTable::var("time.known", g_v.timeKnown),
 	xTagTable::var("time.utc_days", g_v.utcDays),
 	xTagTable::var("time.utc", g_v.utcTime),
@@ -805,6 +815,13 @@ void updateValues(uint32_t upMs) {
 	g_v.lpsTempC = e.lpsTempC;
 	g_v.htsOk = e.htsOk;
 	g_v.lpsOk = e.lpsOk;
+	g_v.tofMm = e.tofMm;
+	g_v.tofMedianMm = e.tofMedianMm;
+	g_v.tofValidPct = e.tofValidPct;
+	g_v.tofSignal = e.tofSignal;
+	g_v.tofAmbient = e.tofAmbient;
+	g_v.tofStatus = e.tofStatus;
+	g_v.tofOk = e.tofOk;
 	uint32_t utc = 0;
 	g_v.timeKnown = clock_utc(&utc);
 	g_v.utcDays = utc / 86400;

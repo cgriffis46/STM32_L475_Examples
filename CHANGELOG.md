@@ -6,6 +6,16 @@
 
 #### Added
 
+- The bring-up reads the board's VL53L0X (time of flight), the first step of
+  a snow gauge: once a second with a 200 ms budget, in the sensor thread
+  (its stack 1.5 KB, was 1 KB; what's left is on the stats line). A new HMI
+  screen, seven `tof.` tags, two stats lines and four CSV columns at the end
+  of each record (a day's file begun by an older image keeps its old
+  header). XSHUT (PC6) holds the sensor in reset until I2C2 is up. Synced
+  Claude-iTransport 9a5f480 (`iWeather/snow`). Image 1230a. Checked: the
+  three examples build (the bring-up 242 KB of flash); BringupWeb_test,
+  vl53l0x_test and range_window_test pass on the PC. `sensors.cpp` itself
+  has no host test, and neither it nor the vl53l0x driver has run on a board.
 - Board results for the 1219d image (web server only, backlog 1) ([#6](https://github.com/cgriffis46/STM32_L475_Examples/pull/6)), from the
   owner's console logs. No firmware change. Two more runs since the 72,377 s
   one, both without a module reset, a lost link, a web error or a dropped
@@ -18,7 +28,7 @@
     1,168 of the `wifi` thread's 2,048 B of stack never used, the same in
     every run.
   - The board restarted between runs. Before the 22 December run the PC
-    powering it had restarted; why it restarted on 25 December isn't known.
+    powering it had restarted; the owner suspects the same on 25 December.
   - The uptime counter runs about 0.05 % slow against the RTC (46 s in a
     day). The MSI locked to the LSE at about 3.998 MHz would explain it
     (general knowledge, not checked against ST's manual). Dates and times

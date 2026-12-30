@@ -19,6 +19,7 @@
  *     CLK PE10, NCS PE11, IO0..IO3 PE12..PE15
  *
  *   I2C2 (AF4; ST's BSP stm32l475e_iot01.c): SCL PB10, SDA PB11
+ *   VL53L0X (I2C2, 0x29): XSHUT PC6; GPIO1 PC7, not used (it is polled)
  *     HTS221 0x5F (humidity, temperature), LPS22HB 0x5D (pressure)
  *
  *   B1 (USER, blue): PC13, low while pressed, EXTI15_10 on both edges
@@ -54,12 +55,14 @@ extern "C" {
 #define LED_GPIO_Port        GPIOB
 #define BUTTON_Pin           GPIO_PIN_13
 #define BUTTON_GPIO_Port     GPIOC
+#define TOF_XSHUT_Pin        GPIO_PIN_6    /* the VL53L0X's XSHUT, low = off (UM2153, MB1297's schematic) */
+#define TOF_XSHUT_GPIO_Port  GPIOC
 
 extern SPI_HandleTypeDef  hspi3;    /* ISM43362, 16-bit words */
 extern UART_HandleTypeDef huart1;   /* log */
 extern RNG_HandleTypeDef  hrng;     /* TLS entropy (the AWS build) */
 extern QSPI_HandleTypeDef hqspi;    /* MX25R6435F */
-extern I2C_HandleTypeDef  hi2c2;    /* HTS221, LPS22HB (the board's sensors) */
+extern I2C_HandleTypeDef  hi2c2;    /* HTS221, LPS22HB, VL53L0X (the board's sensors) */
 extern RTC_HandleTypeDef  hrtc;
 
 void Error_Handler(void);

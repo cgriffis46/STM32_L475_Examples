@@ -12,6 +12,8 @@
 #                 board over Modbus RTU (itransport's ModbusRtuMaster), an
 #                 analog vane, and the speed-weighted 2 / 10 minute vector
 #                 mean with sigma-theta (weather_wind, header only)
+#   snow/         the snow gauge (a time-of-flight sensor looking down): the
+#                 median of a window of readings (weather_snow, header only)
 #
 # Pure C++; rain needs only isensor's RtcDate.h (ISENSOR_DIR/inc), wind
 # itransport's headers and ModbusRtuMaster.cpp (ITRANSPORT_DIR). The LittleFS
@@ -43,3 +45,4 @@ set(IWEATHER_LIB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 
 add_subdirectory(rain)
 add_subdirectory(wind)
+add_subdirectory(snow)

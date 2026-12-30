@@ -1,7 +1,8 @@
 /*
  * datalog.cpp — the bring-up's data log: every LOG_PERIOD_MS a record of
  * the HTS221's temperature and humidity, the LPS22HB's pressure and its own
- * temperature, the free heap and the Wi-Fi RSSI, into CSV files a day
+ * temperature, the free heap, the Wi-Fi RSSI and the VL53L0X's distance,
+ * into CSV files a day
  * (CsvDayLog) under /www/log on LittleFS, through flash.cpp's
  * HttpLittleFsFiles, so the web server lists (/logs) and downloads them.
  *
@@ -38,6 +39,11 @@ const CsvDayLog::Column kColumns[] = {
 	{"lps_t_c", 2},   // LPS22HB's own
 	{"heap", 0},      // FreeRTOS heap free, bytes
 	{"rssi", 0},      // the Wi-Fi module's, dBm
+	// The VL53L0X, last so older files' columns keep their places
+	{"tof_mm", 0},        // the median of the last minute (TOF_WINDOW)
+	{"tof_valid_pct", 0}, // the share of those that found a target
+	{"tof_sig_kcps", 0},  // the last result's signal and background light
+	{"tof_amb_kcps", 0},
 };
 constexpr size_t kColumnCount = sizeof kColumns / sizeof kColumns[0];
 
@@ -100,6 +106,7 @@ void datalog_poll(uint32_t nowMs, int32_t rssi) {
 			s.tempC, s.humidityPct, s.pressureHpa, s.lpsTempC,
 			static_cast<float>(xPortGetFreeHeapSize()),
 			rssi != 0 ? static_cast<float>(rssi) : NAN,
+			s.tofMedianMm, s.tofReadings != 0 ? s.tofValidPct : NAN, s.tofSignal, s.tofAmbient,
 		};
 		if (!g_log->add(nowMs, utc, v)) {
 			log_printf("[log] a record dropped: %u waiting, none written lately", static_cast<unsigned>(g_log->waiting()));

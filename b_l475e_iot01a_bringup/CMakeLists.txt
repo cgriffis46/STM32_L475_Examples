@@ -178,7 +178,7 @@ if(NOT LITTLEFS_DIR STREQUAL "")
     set_source_files_properties("${LITTLEFS_DIR}/lfs.c" "${LITTLEFS_DIR}/lfs_util.c" PROPERTIES COMPILE_OPTIONS "-w")
 endif()
 
-# The sensors (HTS221, LPS22HB on I2C2) and the time (the RTC, set from an
+# The sensors (HTS221, LPS22HB, VL53L0X on I2C2) and the time (the RTC, set from an
 # HTTP Date header by xHttpClient), in both builds.
 set(ISENSOR "${REPO}/isensor")
 set(TIME_SENSOR_SOURCES
@@ -195,7 +195,8 @@ set(TIME_SENSOR_SOURCES
     Core/Src/resetlog.cpp                   # the Wi-Fi module's reset reports (used with BRINGUP_LOG)
     "${INET}/storage/src/CsvDayLog.cpp")    # its formatNumber() for the log's numbers in any case
 set(TIME_SENSOR_INCS "${INET}/http/inc" "${IT}/hw/freertos/inc"
-    "${ISENSOR}/inc" "${ISENSOR}/hts221/inc" "${ISENSOR}/lps35hw/inc")
+    "${ISENSOR}/inc" "${ISENSOR}/hts221/inc" "${ISENSOR}/lps35hw/inc"
+    "${ISENSOR}/vl53l0x/inc" "${REPO}/iWeather/snow/inc")
 
 # The web HMI: iDisplay's hmi_gen.py makes the HMI page of hmi/bringup.json,
 # tools/embed_pages.py turns it (and a gzipped copy) into web_pages.cpp; then

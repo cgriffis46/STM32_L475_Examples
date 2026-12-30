@@ -87,6 +87,16 @@ B1's pin and level (PC13, low pressed) are from ST's BSP, the access point
 and UDP behaviour from ST's and Zephyr's code (see Claude-iTransport's
 ISM43362 notes).
 
+## The snow gauge (2026-12-30)
+
+The owner's plan: a time-of-flight snow gauge, starting with the board's own
+VL53L0X (I2C2 0x29, XSHUT PC6, GPIO1 PC7 unused: from UM2153 and MB1297's
+schematic, whose pull-ups go to 3.3 V, so `io_2v8`). The bring-up reads and
+logs a distance only. Not decided: the real mount and sensor (the board in
+the Stevenson screen is too high for a VL53L0X in daylight, by general
+knowledge; a remote sensor would go on I2C1, the Arduino header), how the
+bare-ground distance is set and kept, and where the depth is worked out.
+
 ## The Wi-Fi module's backup (2026-12-17)
 
 `ism43362_backup` (the owner's request: a backup of the module's firmware before
