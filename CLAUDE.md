@@ -92,9 +92,11 @@ ISM43362 notes).
 The owner's plan: a time-of-flight snow gauge, starting with the board's own
 VL53L0X (I2C2 0x29, XSHUT PC6, GPIO1 PC7 unused: from UM2153 and MB1297's
 schematic, whose pull-ups go to 3.3 V, so `io_2v8`). The bring-up reads and
-logs a distance only. Not decided: the real mount and sensor (the board in
-the Stevenson screen is too high for a VL53L0X in daylight, by general
-knowledge; a remote sensor would go on I2C1, the Arduino header), how the
+logs a distance only. The mount, the owner's choice (2026-12-30): a separate
+sensor on a low arm, the L475 dry in the Stevenson screen (too high for a
+VL53L0X in daylight, by general knowledge); the board's own VL53L0X is for
+trying the idea out. Not decided: which sensor, the cable (I2C1 on the
+Arduino header, D14/D15, or an RS485 head as the wind vane's), how the
 bare-ground distance is set and kept, and where the depth is worked out.
 
 ## The Wi-Fi module's backup (2026-12-17)
